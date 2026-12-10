@@ -166,6 +166,45 @@ Held-out behaviour (one virtual battery removed), MAE kW per home, Study A / Stu
   oracle because PV forecast errors and noise are settled too. Accuracy remains the primary
   comparison; euros are context.
 
+## Step 8 – Real feeders: was there a price response in 2023–25? (`feeder_price_response.py`, 10 Dec 2026)
+Data: 26 residential FeederBW feeders (1,238 homes, Netze BW), hourly load per home, hourly
+DE-LU day-ahead price, ICON-D2 weather per feeder. Per feeder, load is explained by the normal
+routine (hour × day type × season), radiation × hour (own PV and self-consumption batteries),
+heating degrees, and two price terms: the price relative to that day's mean (b_dp, W per home
+per 100 EUR/MWh) and a negative-price flag (b_neg, W per home). A price-aware fleet gives
+b_dp < 0 and b_neg > 0. Standard errors clustered by day. Results:
+`outputs/feederbw/price_response_per_feeder.csv`, `price_response_summary.txt`.
+
+| Hours | Group | b_dp | b_neg |
+|---|---|---|---|
+| all | battery-heavy (13 feeders) | +15.7 ± 2.4 | −28.2 ± 4.5 |
+| all | battery-light (13 feeders) | +3.2 ± 0.8 | −5.8 ± 1.5 |
+| all, flexible PV control | battery-heavy | +11.4 ± 2.2 | −32.4 ± 4.3 |
+| night 22–06 (no PV) | battery-heavy | **−8.2 ± 3.7** | – |
+| night 22–06 (no PV) | battery-light | −1.3 ± 1.7 | – |
+
+- **Daytime: the wrong sign, caused by solar, not behaviour.** Feeders draw *less* at low and
+  negative prices. Low prices come on sunny days, and the radiation from the weather model does
+  not capture each feeder's PV fully, so leftover PV shows up as a "price effect". The effect
+  grows with PV per home (+8.5 ± 3.3 per kW PV/home) as much as with batteries, and survives a
+  more flexible PV term. Daytime hours therefore cannot show price response in this data.
+- **Night (no PV): a weak hint in the right direction.** Battery-heavy feeders draw slightly
+  more in the cheaper night hours (−8.2 ± 3.7, about two standard errors); battery-light
+  feeders show nothing. Across feeders the night effect grows with battery kW per home
+  (−6.7 ± 4.5) and EV kW per home (−6.4 ± 3.9), each about 1.5 standard errors; the two cannot
+  be separated because the same streets have both.
+- **Size: tiny.** A typical night spread of about 30 EUR/MWh moves battery-heavy feeders by
+  roughly 2–3 W per home, around 0.3 % of their battery power. No growth from year 1 to year 2
+  as batteries were added (−0.3 ± 11.4).
+- **Conclusion.** In 2023–25 there is no measurable price-steered herd in these feeders, at
+  most a faint night-time trace (EVs or a few dynamic-tariff batteries). This matches the
+  regulatory picture (PV batteries could not take grid power without losing EEG support until
+  the 2025 reform) and supports simulating the post-MiSpeL herd.
+- **Lesson for the forecasters.** In real data low prices and sunshine come together. A model
+  that learns "price response" without an accurate PV term will mistake PV errors for battery
+  behaviour. Study C must give the virtual battery and the hybrids a proper PV/weather input,
+  and check that their learned battery weights stay near zero on the real feeders alone.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

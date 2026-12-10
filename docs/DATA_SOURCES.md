@@ -16,8 +16,12 @@ accepted, because home PV, batteries and dynamic tariffs were rare before.
 | HTW Berlin 74 households | 2010 | 1-s load | Rejected: too old |
 | GEM HOUSE (955 households) | 2018 – 2020 | mostly daily totals | Rejected: too old, no quarter-hour shape |
 | ElaadNL | – | Dutch, mostly public chargers | Rejected: not German households |
+| Zenodo 15394961 ("Dataset for daily energy management", Lima et al., GECAD Porto; sometimes misdescribed as Monash/SwitchDin) | 2023 | one hourly PV/load/price year plus **three** 24-h battery SoC profiles | Rejected: three days of SoC, no charge power, not price-steered |
+| Irish ambassador households (Sci. Data 2026) | 2021–22 | 4 homes, sonnen battery telemetry for 6–8 months, tariff records | Rejected: too small, not day-ahead steered |
+| Home Assistant / EMHASS / Tibber single-home exports | varies | individual users' CSVs | Not used: one home each, no metadata |
 
-No dataset contains price-steered batteries under the 15-minute day-ahead price after
+No public dataset contains price-steered home batteries at scale (searched 10 Dec 2026). The
+closest real evidence is the FeederBW battery-heavy vs battery-light comparison. No dataset contains price-steered batteries under the 15-minute day-ahead price after
 MiSpeL; that part stays simulated in every study.
 
 ## Downloads
@@ -25,6 +29,7 @@ MiSpeL; that part stays simulated in every study.
 |---|---|---|---|
 | 10 Dec 2026 | `feeder_metadata.csv` (FeederBW v1.1) | 178 kB | `data/raw/feederbw/` |
 | 10 Dec 2026 | `feeder_measurement_data_041-080.zip`, md5 c9d616dc…70c2 (matches Zenodo) | 1.69 GB (2.40 GB unzipped, 40 parquet files) | unzipped to `data/raw/feederbw/feeder_measurement_data_041-080/`; zip stays in ~/Downloads |
+| 10 Dec 2026 | `smard_day_ahead_hourly_2023_2025.csv` (SMARD chart data, filter 4169, DE-LU, hourly; 107 weekly JSON files merged in the browser) | 17,544 hours, 2023-04-01 to 2025-03-31 local, no gaps | `data/raw/` |
 | 10 Dec 2026 | `weather_data.parquet`, md5 6f426324…bacf (matches Zenodo) | 106 MB | `data/raw/feederbw/` |
 
 File format (read from the parquet footers): feeder files hold `timestamp_UTC`,
@@ -50,3 +55,34 @@ Conversion to 15 min: `python scripts/feederbw_prepare.py` (Mac, needs pyarrow) 
 2. **Real price-response check:** do feeders with more battery/EV kW per home show any
    response to the (hourly, 2023–25) day-ahead price, compared with feeders that have few?
    Needs hourly DE-LU day-ahead prices for Apr 2023 – Mar 2025.
+   Also group feeders by EV-charger kW per home: in 2023–25 dynamic-tariff EV charging was the
+   most likely price-aware load (pure consumption, no EEG storage rule involved). Expectation for
+   batteries: small. Before the Solarspitzengesetz (25 Feb 2025) a PV home battery lost EEG
+   support for stored power if it took grid power (exclusivity option, § 19 Abs. 3a EEG); the
+   mixed options (§ 19 Abs. 3b/3c) and MiSpeL came later.
+
+## Quality check of feeders 41–80 (10 Dec 2026, `outputs/feederbw/feeder_quality.csv`)
+- Period 2023-04-01 to 2025-03-31 (local), 15-min means from 1-min data.
+- **Sign:** positive = power drawn from the grid; PV export is negative. PV-heavy feeders
+  have negative summer-noon means (e.g. feeder 47: −25.9 kW at noon vs +10.5 kW at night).
+- **Coverage:** 35 of 40 feeders ≥ 95 %; lowest 88.6 % (43, commercial), 89.7 % (63),
+  91.2 % (61, 72), 93.0 % (71).
+- **Level:** residential feeders average 0.19–0.68 kW per home (net of PV), plausible.
+
+## Study C feeder set (`outputs/feederbw/study_c_feeders.csv`)
+All 26 residential feeders with coverage ≥ 90 %: 1,238 homes, portfolio mean 397 kW
+(0.32 kW per home), range −472 to +1,091 kW. Split at 0.5 kW battery per home:
+
+| Group | Feeders | Homes | Battery kW | PV kW | Mean kW per home |
+|---|---|---|---|---|---|
+| battery_light | 13 | 882 | 175 | 513 | 0.29 |
+| battery_heavy | 13 | 356 | 377 | 767 | 0.46 |
+
+Gaps: all 26 feeders are present in only 80.1 % of quarter-hours, so Study C must fill a
+missing feeder (e.g. from its own value one week earlier) rather than drop the quarter-hour.
+
+Weather: `weather_hourly.csv` written with `--weather-only` (radiation columns are named
+`.../m2` in the parquet); 40 feeders × 17,544 hours, complete. Radiation needs no time shift
+(lag check on the five most PV-heavy feeders).
+
+Result of the real price-response check: Step 8 in `outputs/first_estimate_findings.md`.

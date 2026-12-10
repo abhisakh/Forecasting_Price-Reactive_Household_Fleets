@@ -7,7 +7,7 @@ Input (data/raw/feederbw/, see docs/DATA_SOURCES.md):
   feeder_metadata.csv
 Output:
   data/raw/feederbw/feeders_15min_kW.csv   UTC quarter-hour start x feeder, mean active power kW
-  data/raw/feederbw/weather_hourly.csv     UTC hour x feeder: air temperature, direct+diffuse radiation
+  data/raw/feederbw/weather_hourly.csv     UTC hour x feeder: air_temperature_C, direct/diffuse_radiation_W_m2
   outputs/feederbw/feeder_quality.csv      coverage, level and sign checks per feeder
 
 Conventions: 15-min value = mean of the 1-min values whose UTC timestamp falls in
@@ -36,7 +36,31 @@ def load_feeder(path: Path) -> pd.Series:
     return q.rename(int(path.stem.split("_")[-1]))
 
 
+def prepare_weather(feeders: list[int]) -> pd.DataFrame:
+    """Hourly weather for the given feeders -> data/raw/feederbw/weather_hourly.csv."""
+    import pyarrow.parquet as pq
+    schema = pq.read_schema(RAW / "weather_data.parquet")
+    print("weather schema:", ", ".join(f"{f.name}:{f.type}" for f in schema))
+    w = pd.read_parquet(RAW / "weather_data.parquet",
+                        columns=["feeder", "timestamp_UTC", "air_temperature_C",
+                                 "direct_radiation_W/m2", "diffuse_radiation_W/m2"])
+    w = w.rename(columns={"direct_radiation_W/m2": "direct_radiation_W_m2",
+                          "diffuse_radiation_W/m2": "diffuse_radiation_W_m2"})
+    w["feeder"] = pd.to_numeric(w["feeder"], errors="coerce")
+    w = w[w["feeder"].isin(feeders)].copy()
+    w["timestamp_UTC"] = pd.to_datetime(w["timestamp_UTC"], utc=True)
+    w = w.sort_values(["timestamp_UTC", "feeder"])
+    w.to_csv(RAW / "weather_hourly.csv", index=False, float_format="%.2f")
+    return w
+
+
 def main() -> None:
+    import sys
+    if "--weather-only" in sys.argv:
+        q = pd.read_csv(OUT_Q, index_col=0)
+        w = prepare_weather([int(f) for f in q.index])
+        print(f"weather rows kept: {len(w)}, {w.timestamp_UTC.min()} .. {w.timestamp_UTC.max()}")
+        return
     files = sorted(RAW.glob("feeder_measurement_data_*/feeder_*.parquet"))
     if not files:
         raise SystemExit(f"no feeder parquet files under {RAW}")
@@ -70,16 +94,14 @@ def main() -> None:
     OUT_Q.parent.mkdir(parents=True, exist_ok=True)
     q.to_csv(OUT_Q, float_format="%.3f")
 
-    w = pd.read_parquet(RAW / "weather_data.parquet",
-                        columns=["feeder", "timestamp_UTC", "air_temperature_C",
-                                 "direct_radiation_W", "diffuse_radiation_W"])
-    w = w[w["feeder"].isin(wide.columns)]
-    w["timestamp_UTC"] = pd.to_datetime(w["timestamp_UTC"], utc=True)
-    w.sort_values(["timestamp_UTC", "feeder"]).to_csv(RAW / "weather_hourly.csv", index=False,
-                                                      float_format="%.2f")
+    try:
+        w = prepare_weather([int(c) for c in wide.columns])
+        print(f"weather rows kept: {len(w)}")
+    except Exception as e:  # keep the feeder output even if weather fails
+        print(f"WEATHER STEP FAILED: {type(e).__name__}: {e}")
+        print("Run: python scripts/feederbw_prepare.py --weather-only   and paste the output")
 
     print(f"\n{wide.shape[1]} feeders, {wide.index.min()} .. {wide.index.max()}, {len(wide)} quarter-hours")
-    print(f"weather rows kept: {len(w)}")
     print("Sign check: if summer-noon means are well below night means (or negative), positive "
           "active power = consumption and PV export shows as negative.")
 

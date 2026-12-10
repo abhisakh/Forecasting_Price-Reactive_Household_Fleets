@@ -45,6 +45,7 @@ way through, uncertainty bands.
 | Step sensitivity | Do results depend on the reBAP step at zero? | `python scripts/step_sensitivity.py` | `outputs/step_sensitivity.csv` |
 | Imbalance sources | Share of imbalance variance from load, wind, solar forecast errors and batteries | `python scripts/imbalance_sources.py` | `outputs/imbalance_sources.csv/.png` |
 | Solar-battery trend 2019–2026 | Do home batteries leave a sunny/cloudy fingerprint in the imbalance? | `python scripts/solar_battery_trend.py` | `outputs/solar_battery_trend.csv/.png` |
+| Real feeder price response 2023–25 | Did FeederBW feeders with more batteries/EVs respond to the day-ahead price? | `python scripts/feeder_price_response.py` | `outputs/feederbw/price_response_*.{csv,txt}` |
 | Imbalance trend 2019–2026 | Size and time-of-day pattern of the imbalance per year | `python scripts/nrv_yearly_stats.py` | `outputs/nrv_yearly_stats.csv` |
 
 Note: the market analyses use the one-strategy simulator (`simulator.py`); the forecaster

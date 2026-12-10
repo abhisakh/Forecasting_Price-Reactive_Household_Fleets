@@ -34,6 +34,9 @@ updating, uncertainty bands.
 | `scripts/imbalance_sources.py` | Share of imbalance variance from load, wind, solar forecast errors and batteries | `outputs/imbalance_sources.csv/.png` |
 | `scripts/solar_battery_trend.py` | Sunny-vs-cloudy evening gap per year, 2019–2026, against home-battery capacity | `outputs/solar_battery_trend.csv/.png` |
 | `scripts/nrv_yearly_stats.py` | Size and time-of-day pattern of the system imbalance per year | `outputs/nrv_yearly_stats.csv` |
+| `scripts/feederbw_select.py` | Rank the 200 FeederBW feeders, pick residential ones | `outputs/feederbw/feeder_selection.csv` |
+| `scripts/feederbw_prepare.py` | 1-min parquet → 15-min CSV + hourly weather (Mac, needs pyarrow) | `data/raw/feederbw/*.csv`, `outputs/feederbw/feeder_quality.csv` |
+| `scripts/feeder_price_response.py` | Did real feeders respond to the day-ahead price in 2023–25? | `outputs/feederbw/price_response_*` |
 
 Real-data call for the first estimate (it has no default paths):
 `python scripts/first_estimate.py --da data/raw/smard_day_ahead.csv --rebap data/raw/rebap.csv`.
@@ -50,6 +53,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `experiment.py` | Forecast baselines: blind, 28-day average, same time 2 days earlier (`lag2`, realistic), same time yesterday (`lag1`, optimistic), oracle |
 | `strategies.py` | Mixed fleet: cheapest-N, threshold, staggered VPP, solar self-consumption on shared battery physics; representative "virtual battery" responses |
 | `evaluation.py` | Shared study machinery: load data and simulated fleet, run all forecasters, score, held-out test, save to `outputs/<study>/` |
+| `realdata.py` | Loaders for FeederBW feeders, hourly prices, weather, BW holidays/day types |
 | `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights), ridge on price-rank features, gradient boosting (scikit-learn), and hybrids A (VB + boosting on the VB curves) and B (VB + boosting on curves + raw price/PV/time features) |
 | `balancing.py` | reBAP spread as a function of the system imbalance, fitted separately for long and short grid (keeps the step at zero); counterfactual spread |
 
@@ -62,6 +66,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `nrv_saldo_2019_2026.csv` | netztransparenz, NRV-Saldo, merged yearly downloads | Jan 2019 – Oct 2026 |
 | `smard_forecast_vs_actual_15min.csv` | SMARD, load, wind on/offshore, solar: day-ahead forecast and actual | Oct 2025 – Oct 2026 |
 | `smard_solar_load_2019_2025.csv` | SMARD, load and solar: day-ahead forecast and actual | Jan 2019 – Sep 2025 |
+| `smard_day_ahead_hourly_2023_2025.csv` | SMARD chart data, day-ahead price DE-LU, hourly (before the 15-min market) | Apr 2023 – Mar 2025 |
 | `feederbw/feeder_metadata.csv` | FeederBW (Netze BW + KIT), metadata of 200 low-voltage feeders | Apr 2023 – Mar 2025 |
 | `feederbw/feeder_measurement_data_041-080/` | FeederBW, 1-min feeder measurements, feeders 41–80 (parquet) | Apr 2023 – Mar 2025 |
 | `feederbw/feeders_15min_kW.csv`, `weather_hourly.csv` | made by `scripts/feederbw_prepare.py` | Apr 2023 – Mar 2025 |

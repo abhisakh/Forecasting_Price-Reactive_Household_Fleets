@@ -1,0 +1,28 @@
+Real price-response check, 26 residential FeederBW feeders, Apr 2023 - Mar 2025
+radiation shift 0 h; units: W per home per 100 EUR/MWh (b_dp), W per home (b_neg)
+
+battery_heavy  n=13  pooled b_dp  +15.7 ± 2.4   pooled b_neg  -28.2 ± 4.5
+battery_light  n=13  pooled b_dp   +3.2 ± 0.8   pooled b_neg   -5.8 ± 1.5
+
+flexible PV control:
+battery_heavy  pooled b_dp  +11.4 ± 2.2   pooled b_neg  -32.4 ± 4.3
+battery_light  pooled b_dp   +1.7 ± 0.8   pooled b_neg   -7.1 ± 1.5
+  across feeders, per 1 kW/home of bat_kW_home : b_dp   +4.3 ± 6.2
+  across feeders, per 1 kW/home of ev_kW_home  : b_dp  +12.7 ± 5.6
+  across feeders, per 1 kW/home of pv_kW_home  : b_dp   +6.4 ± 3.0
+
+night only 22-06 (no PV):
+battery_heavy  pooled b_dp   -8.2 ± 3.7
+battery_light  pooled b_dp   -1.3 ± 1.7
+  across feeders, per 1 kW/home of bat_kW_home : b_dp   -6.7 ± 4.5
+  across feeders, per 1 kW/home of ev_kW_home  : b_dp   -6.4 ± 3.9
+  across feeders, per 1 kW/home of pv_kW_home  : b_dp   -3.6 ± 2.0
+
+across feeders, per 1 kW/home of bat_kW_home : b_dp   +5.4 ± 7.1   b_neg  -18.6 ± 7.5
+across feeders, per 1 kW/home of ev_kW_home  : b_dp  +15.5 ± 6.3   b_neg  -11.4 ± 7.2
+across feeders, per 1 kW/home of pv_kW_home  : b_dp   +8.5 ± 3.3   b_neg  -10.6 ± 4.1
+year2 - year1 change in b_dp per 1 kW/home battery added:   -0.3 ± 11.4
+
+Reading: a price-aware fleet gives b_dp < 0 (more load when cheap within the day) and
+b_neg > 0. A slope across feeders that is negative for b_dp / positive for b_neg would
+mean the response grows with that equipment. ± is one standard error.
