@@ -24,6 +24,16 @@ MiSpeL; that part stays simulated in every study.
 | Date | File | Size | Stored at |
 |---|---|---|---|
 | 10 Dec 2026 | `feeder_metadata.csv` (FeederBW v1.1) | 178 kB | `data/raw/feederbw/` |
+| 10 Dec 2026 | `feeder_measurement_data_041-080.zip`, md5 c9d616dc…70c2 (matches Zenodo) | 1.69 GB (2.40 GB unzipped, 40 parquet files) | unzipped to `data/raw/feederbw/feeder_measurement_data_041-080/`; zip stays in ~/Downloads |
+| 10 Dec 2026 | `weather_data.parquet`, md5 6f426324…bacf (matches Zenodo) | 106 MB | `data/raw/feederbw/` |
+
+File format (read from the parquet footers): feeder files hold `timestamp_UTC`,
+`timestamp_CET_CEST`, `feeder`, `active_power_kW`, `reactive_power_kVar`, `apparent_power_kVA`,
+`voltage_one_phase_V`, per-phase currents and power factors (1-min). Weather holds `feeder`,
+`timestamp_UTC`, `timestamp_CET_CEST`, `air_temperature_C`, `direct_radiation_W`,
+`diffuse_radiation_W`, wind, humidity, precipitation, snow height (hourly).
+Conversion to 15 min: `python scripts/feederbw_prepare.py` (Mac, needs pyarrow) →
+`data/raw/feederbw/feeders_15min_kW.csv`, `weather_hourly.csv`, `outputs/feederbw/feeder_quality.csv`.
 
 ## Feeder selection (`scripts/feederbw_select.py` → `outputs/feederbw/feeder_selection.csv`)
 - Residential = ≥ 20 housing units and ≤ 2 commercial connections → 106 of 200 feeders.

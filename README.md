@@ -63,6 +63,8 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `smard_forecast_vs_actual_15min.csv` | SMARD, load, wind on/offshore, solar: day-ahead forecast and actual | Oct 2025 – Oct 2026 |
 | `smard_solar_load_2019_2025.csv` | SMARD, load and solar: day-ahead forecast and actual | Jan 2019 – Sep 2025 |
 | `feederbw/feeder_metadata.csv` | FeederBW (Netze BW + KIT), metadata of 200 low-voltage feeders | Apr 2023 – Mar 2025 |
+| `feederbw/feeder_measurement_data_041-080/` | FeederBW, 1-min feeder measurements, feeders 41–80 (parquet) | Apr 2023 – Mar 2025 |
+| `feederbw/feeders_15min_kW.csv`, `weather_hourly.csv` | made by `scripts/feederbw_prepare.py` | Apr 2023 – Mar 2025 |
 
 Downloaded via the SMARD chart-data JSON (filters 4169, 410, 411, 4067, 123, 1225, 3791, 4068, 125)
 and the netztransparenz CSV export. Real household data: see `docs/DATA_SOURCES.md`. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
