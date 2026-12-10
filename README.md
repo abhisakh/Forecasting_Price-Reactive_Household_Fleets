@@ -62,9 +62,10 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `nrv_saldo_2019_2026.csv` | netztransparenz, NRV-Saldo, merged yearly downloads | Jan 2019 – Oct 2026 |
 | `smard_forecast_vs_actual_15min.csv` | SMARD, load, wind on/offshore, solar: day-ahead forecast and actual | Oct 2025 – Oct 2026 |
 | `smard_solar_load_2019_2025.csv` | SMARD, load and solar: day-ahead forecast and actual | Jan 2019 – Sep 2025 |
+| `feederbw/feeder_metadata.csv` | FeederBW (Netze BW + KIT), metadata of 200 low-voltage feeders | Apr 2023 – Mar 2025 |
 
 Downloaded via the SMARD chart-data JSON (filters 4169, 410, 411, 4067, 123, 1225, 3791, 4068, 125)
-and the netztransparenz CSV export. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
+and the netztransparenz CSV export. Real household data: see `docs/DATA_SOURCES.md`. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
 
 ## Version control
 Git repository (commits on the Mac; the shared workspace cannot delete git lock files).

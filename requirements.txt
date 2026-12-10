@@ -3,3 +3,4 @@ pandas>=2.1
 matplotlib>=3.8
 pytest>=8.0
 scikit-learn
+pyarrow-26.0.1

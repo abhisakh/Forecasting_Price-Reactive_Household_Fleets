@@ -28,6 +28,10 @@ Held-out test: each virtual battery removed from the model in turn.
 Current best model: hybrid B (Study A 0.095, Study B 0.132 kW per home; robust when a behaviour
 is missing). See Step 7 in the findings.
 
+Study C (planned): Study B with real FeederBW feeder load instead of the simulated household
+and noise; data choice and feeder selection in `docs/DATA_SOURCES.md`
+(`python scripts/feederbw_select.py`).
+
 Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half
 way through, uncertainty bands.
 
