@@ -11,10 +11,20 @@ Tests (all on the real FeederBW feeders, joint models = supplier regression + cu
   foreign_herd   the Study D herd (30 % of homes, evcc/EMHASS families, random settings)
   heldout_<fam>  foreign herd with one family removed from the library (the honest worst case:
                  software the supplier does not know about)
+  design_default / design_grid   foreign herd, library of one device per family with default
+                 settings (10 curves) / a settings grid (19 curves) instead of representative fleets
+  ceiling_true_ranges   foreign herd, the fleet library built with the herd's TRUE setting ranges:
+                 the method's ceiling (right families and settings, weights still fitted from meters)
+  bound_expected_herd   no model: the no-herd normal forecast + the average of 6 independent herds
+                 (other random seeds, true sizes, causal): how predictable the herd is at all the
+                 day before, given perfect knowledge of families, settings and device counts
 
 Run
     python scripts/study_d_library.py                 all tests, about 15 minutes on a laptop
     python scripts/study_d_library.py --only placebo  one test, preview, nothing saved
+                                     (names: placebo, own_herd, foreign_herd, heldout, heldout_<family>,
+                                      design_default, design_grid, ceiling_true_ranges, bound_expected_herd;
+                                      the percentage needs foreign_herd in the same run)
     default library: per family a representative FLEET (average of 60 simulated devices with
     the library's own assumed setting ranges, library.LIBRARY_RANGES, which deliberately differ
     from the herd's, foreign.HERD_RANGES) + the original three curves = 8 curves
@@ -34,7 +44,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from fleetcast import realstudy as rs  # noqa: E402
-from fleetcast.foreign import ForeignConfig, simulate_foreign  # noqa: E402
+from fleetcast.foreign import HERD_RANGES, ForeignConfig, simulate_foreign  # noqa: E402
 from fleetcast.library import FAMILIES, build_fleet_library, build_library, without  # noqa: E402
 from fleetcast.models import _day_codes, gbm_features  # noqa: E402
 
@@ -90,23 +100,41 @@ def main() -> None:
         rows[name] = score(y, fcs, data.homes, keep)
         weights[name] = W.iloc[rs.WARMUP_DAYS:].mean()
         print(name, {k: round(v, 4) for k, v in rows[name].items()})
-    if not only or only.startswith("heldout"):
-        y = data.y_real + herds["foreign_herd"]
-        fams = (["evcc_battery", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit"]
-                if "batt_fleet" in lib.columns else ["batt_limit", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit"])
-        for fam in fams:
-            name = f"heldout_{fam}"
-            if only and name != only:
-                continue
-            jl, _ = rs.joint_forecast(y, data, without(lib, fam).to_numpy() / 1000, nonneg=True)
-            rows[name] = score(y, {"joint VB, library": jl}, data.homes, keep)
-            print(name, {k: round(v, 4) for k, v in rows[name].items()})
+    y_f = data.y_real + herds["foreign_herd"]
+
+    def want(name):
+        return not only or only == name or (only == "heldout" and name.startswith("heldout_"))
+
+    fams = (["evcc_battery", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit"]
+            if "batt_fleet" in lib.columns else ["batt_limit", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit"])
+    extra = {f"heldout_{fam}": (lambda fam=fam: without(lib, fam)) for fam in fams}
+    extra["design_default"] = lambda: build_library(data.price, data.pv_fc, grid=False)
+    extra["design_grid"] = lambda: build_library(data.price, data.pv_fc, grid=True)
+    extra["ceiling_true_ranges"] = lambda: build_fleet_library(data.price, data.pv_fc, ranges=HERD_RANGES)
+    for name, make in extra.items():
+        if not want(name):
+            continue
+        jl, _ = rs.joint_forecast(y_f, data, make().to_numpy() / 1000, nonneg=True)
+        rows[name] = score(y_f, {"joint VB, library": jl}, data.homes, keep)
+        print(name, {k: round(v, 4) for k, v in rows[name].items()})
+    if want("bound_expected_herd"):
+        n = int(round(0.3 * data.homes))
+        exp_herd = sum(simulate_foreign(data.price, home_kw, ForeignConfig(n_devices=n, seed=100 + k), causal=True)["total"]
+                       for k in range(6)) / 6
+        rows["bound_expected_herd"] = score(y_f, {"joint VB, library": base_real + exp_herd}, data.homes, keep)
+        print("bound_expected_herd", {k: round(v, 4) for k, v in rows["bound_expected_herd"].items()})
 
     res = pd.DataFrame(rows).T
+    # herd cost removed: (normal - model) / (normal - stage-1 normal). Rows without their own
+    # normal forecast (held-out, designs, ceiling, bound) use the foreign herd's normal forecast.
+    # The placebo has no herd cost (division by zero), so it gets no percentage.
     if "normal forecast only (no prices)" in res:
-        normal = res["normal forecast only (no prices)"]
-        for c in res.columns:
-            res[f"{c} | herd cost removed %"] = 100 * (normal - res[c]) / (normal - base_mae)
+        ref = res["normal forecast only (no prices)"].copy()
+        if "foreign_herd" in ref.index:
+            ref = ref.fillna(ref["foreign_herd"])
+        for c in [c for c in res.columns if "|" not in c]:
+            pct = 100 * (ref - res[c]) / (ref - base_mae)
+            res[f"{c} | herd cost removed %"] = pct.where(res.index != "placebo")
     print("\nMAE kW per home (stage-1 normal forecast without herd: %.4f)" % base_mae)
     print(res.round(4).T.to_string())
     if weights:

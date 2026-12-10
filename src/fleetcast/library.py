@@ -139,15 +139,19 @@ FLEET_FAMILIES = {"evcc_battery": "batt_fleet", "optimizer": "optimizer_fleet", 
                   "ev_continuous": "ev_continuous_fleet", "ev_limit": "ev_limit_fleet"}
 
 
-def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int = 60, seed: int = 999) -> pd.DataFrame:
+def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int = 60, seed: int = 999,
+                        ranges: dict | None = None) -> pd.DataFrame:
     """Library of representative FLEETS: per family the average device (kW) of a small simulated
-    fleet with the library's own assumed setting ranges (LIBRARY_RANGES), plus the original three
-    curves. A fleet average is smooth like a real herd; one device with fixed settings is spiky."""
+    fleet with assumed setting ranges, plus the original three curves. A fleet average is smooth
+    like a real herd; one device with fixed settings is spiky.
+    ranges=None uses the library's own guesses (LIBRARY_RANGES); passing foreign.HERD_RANGES gives
+    the method's ceiling (right families AND right settings, still fitted from meters)."""
     from .foreign import ForeignConfig, simulate_foreign
     house_kw = pd.Series(house_shape(price.index) * 4500 / 8766, index=price.index)  # public profile
     cols = virtual_battery_responses(price, pv_fc_mw, None)[FAMILIES["original"]].copy()
     for fam, name in FLEET_FAMILIES.items():
-        cfg = ForeignConfig(n_devices=n_per_family, shares={fam: 1.0}, seed=seed, ranges=dict(LIBRARY_RANGES))
+        cfg = ForeignConfig(n_devices=n_per_family, shares={fam: 1.0}, seed=seed,
+                            ranges=dict(LIBRARY_RANGES if ranges is None else ranges))
         cols[name] = simulate_foreign(price, house_kw, cfg, causal=True)[fam].to_numpy() * 1000 / n_per_family
     return cols
 

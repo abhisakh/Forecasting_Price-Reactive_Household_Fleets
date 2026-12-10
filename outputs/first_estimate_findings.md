@@ -279,67 +279,91 @@ MAE with herd − MAE without herd, same forecaster):
   the herd, not for the load); no euros (reBAP on file from Oct 2025 only). Run time: 15+ minutes
   (`--quick` skips the held-out test).
 
-## Step 10 – Study D: a herd from control logic the model does not know (10 Dec 2026, workspace preview)
+## Step 10 – Study D: a herd from control logic the model does not know (Mac run, 10 Dec 2026)
 Same real feeders as Study C, but the herd follows documented rules of real home-energy software
 that are NOT among the original virtual-battery curves (`fleetcast/foreign.py`): evcc home-battery
 grid charging below an absolute price limit with discharge following the house load, an
 EMHASS-style daily optimiser (buy early, cover the evening load if it pays after losses and wear),
 and evcc car charging plans (cheapest slots before departure, one block before departure, price
 limit + top-up). Every device has its own random settings. Cars plugged in on evening D plan with
-the real prices of morning D+1 (they know them; published 12:45 on D). Preview without
-scikit-learn; boosted models follow on the Mac.
+the real prices of morning D+1 (they know them; published 12:45 on D). Results:
+`outputs/study_d/results.csv` (Part 1), `library_results.csv` (Part 2).
 
-**Part 1 – the original three curves (`study_d_foreign_herd.py`).** MAE kW per home
-(stage 1 = 0.0426):
+**Part 1 – the original three curves (`study_d_foreign_herd.py`).** MAE kW per home (stage 1,
+no herd = 0.0426). Herd cost = MAE − 0.0426 for the same forecaster.
 
-| Forecaster | 80 foreign batteries | removed | 371 devices incl. 148 cars | removed |
-|---|---|---|---|---|
-| normal forecast (no prices) | 0.0447 | 0 % | 0.0695 | 0 % |
-| residual: ridge price features | 0.0411 | 17 % | 0.0655 | 3 % |
-| joint: normal + ridge price features | 0.0448 | 33 % | 0.0665 | 14 % |
-| joint: normal + virtual battery (3 curves) | 0.0443 | 12 % | 0.0675 | 7 % |
-| oracle | 0.0426 | 100 % | 0.0426 | 100 % |
+| Forecaster | 80 foreign batteries: MAE | herd cost | 371 devices incl. 148 cars: MAE | herd cost | removed |
+|---|---|---|---|---|---|
+| normal forecast (no prices) | 0.0447 | 0.0021 | 0.0695 | 0.0269 | 0 % |
+| residual: average (28 d) | 0.0414 | 0.0021 | 0.0681 | 0.0288 | −7 % |
+| residual: persistence (2 d) | 0.0519 | 0.0032 | 0.0890 | 0.0403 | −50 % |
+| residual: ridge price features | 0.0411 | 0.0017 | 0.0655 | 0.0261 | 3 % |
+| residual: virtual battery | 0.0446 | 0.0020 | 0.0694 | 0.0268 | 0 % |
+| residual: gradient boosting | 0.0466 | 0.0008 | 0.0661 | 0.0203 | 25 % |
+| residual: hybrid A | 0.0500 | −0.0065 | 0.0752 | 0.0187 | 30 % |
+| residual: hybrid B | 0.0482 | −0.0008 | 0.0713 | 0.0223 | 17 % |
+| joint: normal + virtual battery | 0.0443 | 0.0018 | 0.0675 | 0.0250 | 7 % |
+| joint: normal + ridge price features | 0.0448 | 0.0014 | 0.0665 | 0.0231 | 14 % |
+| joint VB + GBM (hybrid B) | 0.0450 | 0.0009 | **0.0631** | 0.0190 | **30 %** |
+| normal + GBM on raw price features | 0.0466 | 0.0008 | 0.0661 | 0.0203 | 24 % |
+| oracle | 0.0426 | 0 | 0.0426 | 0 | 100 % |
 
-**The home advantage was real:** with foreign rules the original virtual battery removes 7–12 %
-of the herd cost instead of 79–90 % in Study C. The foreign batteries alone are a small herd
-(0.012 kW per home: with hourly prices and no export their rules rarely trigger); the cars dominate
-the mixed herd (+63 % error for the normal forecast).
+- **The home advantage was real.** With foreign rules the original virtual battery removes 7 % of
+  the herd cost instead of 79–90 % in Study C; the best model (joint hybrid B) 30 %.
+- **The 80-battery column gets no percentages on purpose.** The foreign batteries alone are a tiny
+  herd (cost 0.0021 kW per home, 5 % of the baseline error: with hourly prices and no export their
+  rules rarely trigger), so "share removed" divides by almost zero and jumps around (the CSV shows
+  e.g. 416 % for residual hybrid A, whose herd cost is negative only because its stage-1 error was
+  already high). Compare MAE there, not percentages: no model is clearly better than the normal
+  forecast. The cars dominate the mixed herd (+63 % error for the normal forecast).
 
 **Part 2 – an extended behaviour library, fairly tested (`study_d_library.py`).**
-`fleetcast/library.py` adds the documented families. Three designs were tried on the 371-device
-herd: one default device per family (10 curves) 43 %, a settings grid (19 curves) 46 %, and
-**representative fleets** (per family the average of 60 simulated devices; 8 curves). The fleet
-library uses its OWN assumed setting ranges, deliberately different from the herd's (battery
-limits 30–90 vs 40–110 EUR/MWh, cars 17–21 h / 6–8 h vs 16.5–20.5 / 5.5–8.5, all 11 kW vs a
-3.7/7.4/11 kW mix, 10 vs 8 kWh per night, plugged in 80 vs 70 % of nights). It only knows the
-families, not the settings. Library curves use only information available when day D is forecast
-(a test enforces it): a car plugged in on evening D does not know morning D+1's prices in the
-curve, so the evening part uses this morning's prices as a stand-in; the morning part of D uses
-the real plan of the night before.
+`fleetcast/library.py` adds the documented families. The main library holds **representative
+fleets** (per family the average of 60 simulated devices; 8 curves) built with the library's OWN
+assumed setting ranges, deliberately different from the herd's (battery limits 30–90 vs 40–110
+EUR/MWh, cars 17–21 h / 6–8 h vs 16.5–20.5 / 5.5–8.5, all 11 kW vs a 3.7/7.4/11 kW mix, 10 vs
+8 kWh per night, plugged in 80 vs 70 % of nights). It knows the families, not the settings.
+Library curves use only information available when day D is forecast (a test enforces it): the
+evening part of a car's night uses this morning's prices as a stand-in for the unknown next
+morning; the morning part of D uses the real plan of the night before.
 
-| Test (371 devices unless noted) | joint VB, 3 curves | joint VB, fleet library |
+All on the 371-device foreign herd unless noted; removed = share of the normal forecast's herd
+cost (0.0695 − 0.0426):
+
+| Test | MAE | removed |
 |---|---|---|
-| foreign herd: MAE / herd cost removed | 0.0675 / 7 % | **0.0536 / 59 %** |
-| ceiling: true families AND true settings, knowable the day before | – | 0.0486 / 78 % |
-| held out: evcc batteries missing | – | 0.0572 / 46 % |
-| held out: optimiser missing | – | 0.0546 / 55 % |
-| held out: car "cheapest" plans missing | – | 0.0599 / 36 % |
-| held out: car "continuous" plans missing | – | 0.0536 / 59 % |
-| held out: car "limit" plans missing | – | 0.0544 / 56 % |
-| own herd (Study C, 30 %): MAE | 0.0725 | 0.0719 (no harm) |
-| placebo (real feeders, no herd): MAE vs 0.0426 | 0.0425 | 0.0427 (no harm) |
+| original 3 curves (joint VB) | 0.0675 | 8 % |
+| library: one default device per family (10 curves) | 0.0588 | 40 % |
+| library: settings grid (19 curves) | 0.0582 | 42 % |
+| **library: representative fleets, own settings (joint VB)** | **0.0536** | **59 %** |
+| same + GBM on the remainder (hybrid B) | 0.0530 | 61 % |
+| ceiling of the method: fleets with the herd's TRUE settings | 0.0512 | 68 % |
+| predictability bound: no-herd forecast + average of 6 other herds (true families, settings and sizes, causal) | 0.0486 | 78 % |
+| held out: evcc batteries missing | 0.0572 | 46 % |
+| held out: optimiser missing | 0.0546 | 55 % |
+| held out: car "cheapest" plans missing | 0.0599 | 36 % |
+| held out: car "continuous" plans missing | 0.0536 | 59 % |
+| held out: car "limit" plans missing | 0.0544 | 56 % |
+| own herd (Study C, 30 %): 3 curves / library / library + GBM | 0.0725 / 0.0719 / 0.0648 | 79 / 79 / 84 % |
+| placebo (real feeders, no herd; 0.0426 without model): 3 curves / library / library + GBM | 0.0425 / 0.0427 / 0.0442 | – |
 
-- **Knowing the families recovers most of the knowable part:** 59 % of the herd cost against a
-  ceiling of 78 % (the rest depends on tonight's random plug-ins and energy needs, which nobody
-  knows the day before). The remaining gap to the ceiling comes from the wrong setting ranges.
-- **A single device per family is not enough:** real fleets are smooth averages over many
-  settings; spiky single-device curves reach 43–46 %.
+- **Knowing the families recovers most of what the method can get:** 59 % against a method
+  ceiling of 68 % (right settings). The 9-point gap is the cost of guessing the settings.
+- **Two different ceilings, both reproducible** (`--only ceiling_true_ranges`,
+  `--only bound_expected_herd`): 68 % is the best this method can do with fitted weights; 78 % is
+  how predictable the herd is at all the day before if families, settings AND device counts were
+  known exactly. The remaining 22 % depends on tonight's random plug-ins and energy needs.
+  (Correction: an earlier version of this step called 78 % "the ceiling" from an uncommitted
+  calculation, and reported 43 % / 46 % for the single-device designs from before the look-ahead
+  fixes; the reproducible values are 68 %, 40 % and 42 %.)
+- **Fleets, not single devices:** real fleets are smooth averages over many settings; spiky
+  single-device curves reach 40–42 %.
 - **Missing software hurts in proportion to its share:** without the car "cheapest" family the
   library drops to 36 %, without evcc batteries to 46 %; small families barely matter.
-- **No harm when there is nothing to find:** on the real feeders alone the library leaves the
-  error unchanged (it assigns about 14 "continuous car" devices, a fixed clock pattern rather
-  than a price reaction, plausibly the real EVs on these streets), and it does not hurt on
-  Study C's own herd.
+- **Placebo:** the library leaves the error unchanged (0.0427; it assigns about 14 "continuous
+  car" devices, a fixed clock pattern rather than a price reaction, plausibly the real EVs on
+  these streets) and does not hurt on Study C's own herd. Boosting on top again costs accuracy
+  when there is no herd (0.0442), as in Study C.
 - **Consequence for the product:** the virtual battery is a library of control behaviours. Its
   accuracy depends on knowing which software families are deployed (open source for evcc and
   EMHASS, partly documented for vendors) and roughly how they are set. Keeping that library

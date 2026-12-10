@@ -30,9 +30,9 @@ ones, are worse than the plain normal forecast, so boosting should switch on onl
 is detected.
 **Study D** (herd from evcc/EMHASS-style rules the model does not know): the original three
 curves remove only 7 % of the herd cost (the home advantage was real); an extended library of
-representative fleets per software family, with its own assumed settings, removes 59 % (ceiling
-78 %, the rest is tonight's random plug-ins), does no harm without a herd, and loses 0–23 points
-when one family is unknown. Boosted models on the Mac pending.
+representative fleets per software family, with its own assumed settings, removes 59 % (61 % with boosting; method
+ceiling with the herd's true settings 68 %, predictability bound 78 %), does no harm without a
+herd, and loses 0–23 points when one family is unknown.
 Next: learning curve (how many weeks of data), fleet change half way, Kalman-style weight
 updating, uncertainty bands.
 
