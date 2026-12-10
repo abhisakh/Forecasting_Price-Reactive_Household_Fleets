@@ -156,6 +156,15 @@ Held-out behaviour (one virtual battery removed), MAE kW per home, Study A / Stu
   lets it refit noise. The raw price and time features are what carry information about
   behaviour outside the curve family. So the hypothesis "the curves alone are enough" is not
   supported; curves + raw features are needed.
+- **Euro columns do not follow accuracy at historical reBAP.** In Study B the blind forecast has
+  the lowest settlement cost (+11.1 EUR per home per year) and the oracle one of the highest
+  (+15.7): with today's reBAP, being wrong about a price-following fleet can pay (Step 1), so
+  better accuracy can cost money in that column. The forward-looking herd column (100,000
+  batteries, 50 % unplanned) behaves as expected for the main point: blind is by far the worst
+  (+61.7 in B, +46.3 in A), and all good forecasters cut it to +12–17 (B) or about 0 (A). The
+  remaining differences between good forecasters are small, and in Study B partly below the
+  oracle because PV forecast errors and noise are settled too. Accuracy remains the primary
+  comparison; euros are context.
 
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.

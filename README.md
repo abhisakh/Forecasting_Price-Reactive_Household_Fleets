@@ -11,12 +11,16 @@ corrections and open methodological points (every number names the script that p
 [`docs/STUDIES.md`](docs/STUDIES.md) for the catalogue of studies: question, command, outputs, status.
 
 ## Status
-Done: market data pipeline, battery fleet simulator, euro settlement, feedback of the fleet on the
-system imbalance and reBAP, before/after-MiSpeL comparison, analysis of what drives the imbalance.
-Done (10 Dec): mixed fleet of four strategies, virtual-fleet-battery model v0, a generic
-price-feature ridge baseline, and a first comparison including a held-out-behaviour test.
-Next: gradient-boosting baseline (needs scikit-learn), learning curve (how many weeks of
-data), fleet-change test, Kalman-style weight updating, uncertainty bands.
+Done – market context: data pipeline, one-strategy battery simulator, euro settlement, feedback of
+a national fleet on the system imbalance and reBAP, before/after-MiSpeL comparison, analysis of
+what drives the imbalance (2019–2026).
+Done – forecasters (10 Dec): four-strategy mixed fleet; Study A (battery effect only) and Study B
+(household load − rooftop PV + batteries + noise); forecasters blind, 28-day average, 2-day
+persistence, ridge, gradient boosting, virtual battery, and two hybrids; held-out-behaviour test.
+**Current best model: hybrid B** (virtual battery + gradient boosting on curves and raw features):
+0.095 kW per home in Study A, 0.132 in Study B, robust when a behaviour is missing.
+Next: learning curve (how many weeks of data), fleet change half way, Kalman-style weight
+updating, uncertainty bands.
 
 ## Scripts (run from the project folder)
 | Script | What it does | Output |
@@ -46,7 +50,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `experiment.py` | Forecast baselines: blind, 28-day average, same time 2 days earlier (`lag2`, realistic), same time yesterday (`lag1`, optimistic), oracle |
 | `strategies.py` | Mixed fleet: cheapest-N, threshold, staggered VPP, solar self-consumption on shared battery physics; representative "virtual battery" responses |
 | `evaluation.py` | Shared study machinery: load data and simulated fleet, run all forecasters, score, held-out test, save to `outputs/<study>/` |
-| `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights) and ridge on price-rank features |
+| `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights), ridge on price-rank features, gradient boosting (scikit-learn), and hybrids A (VB + boosting on the VB curves) and B (VB + boosting on curves + raw price/PV/time features) |
 | `balancing.py` | reBAP spread as a function of the system imbalance, fitted separately for long and short grid (keeps the step at zero); counterfactual spread |
 
 ## Data (`data/raw/`, not in version control)
@@ -63,18 +67,23 @@ Downloaded via the SMARD chart-data JSON (filters 4169, 410, 411, 4067, 123, 122
 and the netztransparenz CSV export. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
 
 ## Version control
-Not yet a git repository. On your Mac, in the project folder:
-`git init && git add . && git commit -m "Initial import"`. `outputs/` is tracked on purpose;
-`data/raw/` is not (re-download with the steps above).
+Git repository (commits on the Mac; the shared workspace cannot delete git lock files).
+`outputs/` is tracked on purpose, as the evidence behind every number; `data/raw/` is not
+(re-download with the steps above). After a run: `git add . && git commit -m "..."`.
 
 ## Tests
 `python -m pytest tests` (or run the functions in `tests/test_core.py` directly): clock-change days,
 German number parsing, settlement sign, battery limits, per-device full cycling, aggregate energy
 balance, the reBAP step at zero, non-negative weight fitting, the mixed-fleet total, missing-day
-detection, and no look-ahead in the ridge and virtual-battery forecasts (removing later data must
-not change earlier forecasts).
+detection, and no look-ahead in the ridge, virtual-battery and both hybrid forecasts (removing
+later data must not change earlier forecasts; the hybrid test needs scikit-learn and is skipped
+without it).
 
 ## Main limitations
-One strategy for all devices (maximum herding); the unplanned share of the fleet's reaction is an
-assumption; reBAP curve extended linearly beyond observed imbalances; results depend on the choice
-of baseline. Details in the findings file.
+The market analyses use one strategy for all devices (maximum herding); the forecaster studies use
+a four-strategy mix whose behaviours are also the building blocks of the virtual battery (home
+advantage, addressed by the held-out test and hybrid B). The unplanned share of the fleet's
+reaction is an assumption; the reBAP curve is extended linearly beyond observed imbalances;
+settlement results depend on the choice of baseline and, at historical reBAP, can favour less
+accurate forecasts. Meter data is simulated; household shape and noise are approximations.
+Details in the findings file.
