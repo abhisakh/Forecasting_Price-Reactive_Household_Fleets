@@ -1,0 +1,6 @@
+,foreign_batteries80,foreign_mix30
+evcc_battery,0.0103,0.0286
+optimizer,0.002,0.0056
+ev_cheapest,0.0,0.0204
+ev_continuous,0.0,0.0103
+ev_limit,0.0,0.0102

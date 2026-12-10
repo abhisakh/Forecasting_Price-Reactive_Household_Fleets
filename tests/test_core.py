@@ -186,3 +186,18 @@ def test_price_layer_loses_energy_each_cycle():
     tot = simulate_mix(market["da"], pv, None, cfg)["total"]
     e_in, e_out = tot.clip(lower=0).sum(), -tot.clip(upper=0).sum()
     assert e_in > e_out and abs(e_out / e_in - cfg.efficiency_one_way ** 2) < 0.03
+
+
+def test_behaviour_library_has_no_lookahead():
+    """Library curves for days before a cut must not change when later prices are removed
+    (cars plugged in on day D may not use day D+1's prices in a forecast curve)."""
+    from fleetcast.library import build_fleet_library, build_library
+    market = synthetic_market(days=20)
+    idx = market.index
+    pv = pd.Series(0.0, index=idx)
+    local_day = idx.tz_convert("Europe/Berlin").normalize()
+    cut = idx[local_day == local_day.unique()[12]][0]
+    for build in (lambda p, v: build_library(p, v, grid=True), lambda p, v: build_fleet_library(p, v, n_per_family=8)):
+        full = build(market["da"], pv)
+        part = build(market["da"][idx < cut], pv[idx < cut])
+        assert np.allclose(full[idx < cut].to_numpy(), part.to_numpy(), atol=1e-9)

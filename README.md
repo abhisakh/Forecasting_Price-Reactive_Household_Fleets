@@ -28,6 +28,11 @@ error) removes 85–90 % of the herd's accuracy cost (0.065 kW/home with 30 % of
 battery stays harmless (learns 1.7 batteries), but 6 of 13 forecasters, including all boosted
 ones, are worse than the plain normal forecast, so boosting should switch on only once a herd
 is detected.
+**Study D** (herd from evcc/EMHASS-style rules the model does not know): the original three
+curves remove only 7 % of the herd cost (the home advantage was real); an extended library of
+representative fleets per software family, with its own assumed settings, removes 59 % (ceiling
+78 %, the rest is tonight's random plug-ins), does no harm without a herd, and loses 0–23 points
+when one family is unknown. Boosted models on the Mac pending.
 Next: learning curve (how many weeks of data), fleet change half way, Kalman-style weight
 updating, uncertainty bands.
 
@@ -36,6 +41,8 @@ updating, uncertainty bands.
 |---|---|---|
 | `scripts/study_a_battery.py` | **Study A:** meter total = batteries' grid effect only; all forecasters incl. hybrids (with scikit-learn); held-out test | `outputs/study_a/` |
 | `scripts/study_b_household.py` | **Study B:** household load − rooftop PV + batteries + noise | `outputs/study_b/` |
+| `scripts/study_d_foreign_herd.py` | **Study D:** herd from foreign control logic, original curves | `outputs/study_d/` |
+| `scripts/study_d_library.py` | **Study D:** extended library, held-out families, placebo | `outputs/study_d/library_*` |
 | `scripts/study_c_real_feeders.py` | **Study C:** real FeederBW feeders + simulated price-steered layer | `outputs/study_c/` |
 | `scripts/first_estimate.py` | Simulates a fleet on real prices; settles five forecasts at historical reBAP | `outputs/first_estimate.csv` |
 | `scripts/herding_feedback.py` | Adds a national fleet's unplanned reaction to the system imbalance and shifts reBAP | `outputs/herding_feedback.csv/.png` |
@@ -63,6 +70,8 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `experiment.py` | Forecast baselines: blind, 28-day average, same time 2 days earlier (`lag2`, realistic), same time yesterday (`lag1`, optimistic), oracle |
 | `strategies.py` | Mixed fleet: cheapest-N, threshold, staggered VPP, solar self-consumption on shared battery physics; representative "virtual battery" responses |
 | `evaluation.py` | Shared study machinery: load data and simulated fleet, run all forecasters, score, held-out test, save to `outputs/<study>/` |
+| `foreign.py` | Study D herd: evcc battery limits, EMHASS-style optimiser, evcc car plans, random settings; `causal=True` for forecast curves |
+| `library.py` | Extended behaviour library: default devices, settings grid, or representative fleets with the library's own assumed settings |
 | `realstudy.py` | Study C: gap-filled real total, price layer, the supplier's normal forecast learned from meters, joint models (normal regression + virtual-battery curves or price features), boosting on their residual |
 | `realdata.py` | Loaders for FeederBW feeders, hourly prices, weather, BW holidays/day types |
 | `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights), ridge on price-rank features, gradient boosting (scikit-learn), and hybrids A (VB + boosting on the VB curves) and B (VB + boosting on curves + raw price/PV/time features) |
@@ -95,7 +104,8 @@ Git repository (commits on the Mac; the shared workspace cannot delete git lock 
 German number parsing, settlement sign, battery limits, per-device full cycling, aggregate energy
 balance, the reBAP step at zero, non-negative weight fitting, the mixed-fleet total, missing-day
 detection, no look-ahead in the ridge, virtual-battery and both hybrid forecasts and in Study C's
-normal and joint models, and recovery of a known herd by the joint virtual battery (removing
+normal and joint models and in the behaviour library, recovery of a known herd by the joint
+virtual battery, and energy losses of the simulated price layer (removing
 later data must not change earlier forecasts; the hybrid test needs scikit-learn and is skipped
 without it).
 

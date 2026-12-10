@@ -1,0 +1,9 @@
+,placebo,own_herd,foreign_herd
+cheapest_n,0.14,134.78,0.59
+threshold,0.67,50.0,0.42
+staggered,0.52,111.63,1.36
+batt_fleet,1.62,35.16,69.53
+optimizer_fleet,1.07,29.19,43.5
+ev_cheapest_fleet,0.8,5.93,36.63
+ev_continuous_fleet,13.8,12.3,5.23
+ev_limit_fleet,1.48,1.64,23.89

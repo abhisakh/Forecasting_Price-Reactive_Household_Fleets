@@ -1,0 +1,27 @@
+scenario,forecast,mae_kw_per_home,rmse_kw_per_home,herd_cost_kw_per_home,pct_of_herd_cost_removed
+foreign_batteries80,normal forecast only (no prices),0.0447,0.0627,0.0021,0.0000
+foreign_batteries80,residual: average (28 d),0.0414,0.0607,0.0021,0.0931
+foreign_batteries80,residual: persistence (2 d),0.0519,0.0785,0.0032,-53.0951
+foreign_batteries80,residual: ridge (price features),0.0411,0.0604,0.0017,17.0181
+foreign_batteries80,residual: virtual battery,0.0446,0.0626,0.0020,3.8541
+foreign_batteries80,residual: gradient boosting (price features),0.0466,0.0677,0.0008,63.1037
+foreign_batteries80,residual: hybrid A: VB + GBM on curves only,0.0500,0.0705,-0.0065,416.3215
+foreign_batteries80,residual: hybrid B: VB + GBM on curves + raw features,0.0482,0.0690,-0.0008,140.3779
+foreign_batteries80,joint: normal + virtual battery,0.0443,0.0623,0.0018,11.7640
+foreign_batteries80,joint: normal + ridge price features,0.0448,0.0627,0.0014,33.0950
+foreign_batteries80,joint VB + GBM on curves + raw features (hybrid B),0.0450,0.0658,0.0009,54.2788
+foreign_batteries80,normal + GBM on raw price features,0.0466,0.0677,0.0008,63.2727
+foreign_batteries80,oracle (herd known exactly),0.0426,0.0606,-0.0000,102.1807
+foreign_mix30,normal forecast only (no prices),0.0695,0.0954,0.0269,0.0000
+foreign_mix30,residual: average (28 d),0.0681,0.0943,0.0288,-7.0554
+foreign_mix30,residual: persistence (2 d),0.0890,0.1258,0.0403,-49.5375
+foreign_mix30,residual: ridge (price features),0.0655,0.0904,0.0261,2.9267
+foreign_mix30,residual: virtual battery,0.0694,0.0940,0.0268,0.4773
+foreign_mix30,residual: gradient boosting (price features),0.0661,0.0912,0.0203,24.6273
+foreign_mix30,residual: hybrid A: VB + GBM on curves only,0.0752,0.1026,0.0187,30.4135
+foreign_mix30,residual: hybrid B: VB + GBM on curves + raw features,0.0713,0.0970,0.0223,17.2688
+foreign_mix30,joint: normal + virtual battery,0.0675,0.0922,0.0250,7.2699
+foreign_mix30,joint: normal + ridge price features,0.0665,0.0913,0.0231,14.3727
+foreign_mix30,joint VB + GBM on curves + raw features (hybrid B),0.0631,0.0878,0.0190,29.5665
+foreign_mix30,normal + GBM on raw price features,0.0661,0.0912,0.0203,24.4700
+foreign_mix30,oracle (herd known exactly),0.0426,0.0606,-0.0000,100.1677

@@ -1,0 +1,161 @@
+"""Extended behaviour library for the virtual battery (one representative device per curve).
+
+Families (documented control rules of home-energy software), DEFAULT settings only; the herd in
+Study D uses random settings and mixes, so the library knows the families, not the parameters:
+
+  cheapest_n, threshold, staggered       the original three (fleetcast/strategies.py)
+  batt_limit_40/70/100                   evcc-style battery: grid charging below an absolute limit
+                                         (EUR/MWh), otherwise covering the house load
+  optimizer                              EMHASS-style: buy early, cover the evening house load in
+                                         the dearest slots if it pays after losses + 25 EUR/MWh wear
+  ev_cheapest, ev_continuous, ev_limit   car charging plans: arrive 18:00, leave 07:00, 8 kWh per
+                                         night (+10 % losses), 11 kW; cheapest slots / one block
+                                         before departure / below 75 EUR/MWh with top-up
+
+Only public inputs are used: day-ahead prices and a standard household profile
+(strategies.house_shape x 4,500 kWh/yr) instead of any meter data, so day D's curve is known
+before day D. Units: kW per representative device (+ = import).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from .data import TZ
+from .strategies import _run, house_shape, virtual_battery_responses
+
+FAMILIES = {
+    "original": ["cheapest_n", "threshold", "staggered"],
+    "batt_limit": ["batt_limit_40", "batt_limit_70", "batt_limit_100"],
+    "optimizer": ["optimizer"],
+    "ev_cheapest": ["ev_cheapest"],
+    "ev_continuous": ["ev_continuous"],
+    "ev_limit": ["ev_limit"],
+}
+CAP, PMAX, ETA = 10.0, 5.0, 0.95
+
+
+def _house(index) -> np.ndarray:
+    return np.minimum(house_shape(index) * 4500 / 8766, PMAX)
+
+
+def _batt_limit(price: np.ndarray, house: np.ndarray, limit: float) -> np.ndarray:
+    cheap = price < limit
+    return _run((cheap * PMAX)[:, None], (~cheap * house)[:, None], np.array([CAP]), np.array([PMAX]), ETA, 0.2)[:, 0]
+
+
+def _optimizer(price, house, day, hour, wear: float = 25.0) -> np.ndarray:
+    d_in, d_out = np.zeros(len(price)), np.zeros(len(price))
+    for d in np.unique(day):
+        idx = np.flatnonzero(day == d)
+        early, late = idx[hour[idx] < 15], idx[hour[idx] >= 15]
+        buy = early[np.argsort(price[early], kind="stable")]
+        sell = late[np.argsort(-price[late], kind="stable")]
+        e = 0.0
+        for k in range(min(len(buy), len(sell))):
+            if price[sell[k]] * ETA * ETA - price[buy[k]] <= wear or e >= CAP:
+                break
+            d_in[buy[k]], d_out[sell[k]] = PMAX, house[sell[k]]
+            e += PMAX * 0.25 * ETA
+    return _run(d_in[:, None], d_out[:, None], np.array([CAP]), np.array([PMAX]), ETA, 0.2)[:, 0]
+
+
+def _car(price, t_local, kind: str, kw: float = 11.0, need: float = 8.0 / 0.9,
+         arrive: float = 18.0, depart: float = 7.0, limit: float = 75.0) -> np.ndarray:
+    hours = np.asarray(t_local.hour + t_local.minute / 60)
+    day = pd.factorize(t_local.normalize())[0]
+    k = int(np.ceil(need / (kw * 0.25)))
+    out = np.zeros(len(price))
+    def plan(prices_idx, target_idx):
+        kk = min(k, len(prices_idx))
+        if kk == 0:
+            return np.array([], int)
+        pos = np.arange(len(prices_idx))
+        if kind == "ev_cheapest":
+            pick = pos[np.argsort(price[prices_idx], kind="stable")[:kk]]
+        elif kind == "ev_continuous":
+            pick = pos[-kk:]
+        else:
+            below = pos[price[prices_idx] < limit][:kk]
+            rest = [q for q in pos[::-1] if q not in set(below)][: kk - len(below)]
+            pick = np.r_[below, rest].astype(int)
+        return target_idx[pick]
+
+    for d in range(day.max() + 1):  # causal, as in foreign._cars(causal=True)
+        today, tomorrow = np.flatnonzero(day == d), np.flatnonzero(day == d + 1)
+        evening, tmorning = today[hours[today] >= arrive], tomorrow[hours[tomorrow] < depart]
+        proxy = today[hours[today] < depart]
+        if len(tmorning):
+            proxy = proxy[:len(tmorning)]
+        ev = plan(np.r_[evening, proxy], np.r_[evening, -np.ones(len(proxy), int)])
+        out[ev[np.isin(ev, evening)]] = kw
+        if len(tmorning):
+            mo = plan(np.r_[evening, tmorning], np.r_[evening, tmorning])
+            out[mo[np.isin(mo, tmorning)]] = kw
+    return out
+
+
+GRID = {  # settings grid per family (grid=True): a non-negative mix of these approximates a spread
+    "ev_cheapest": [dict(arrive=a, depart=d) for a in (17.0, 19.0, 21.0) for d in (6.0, 8.0)],
+    "ev_continuous": [dict(depart=d) for d in (6.0, 7.0, 8.0)],
+    "ev_limit": [dict(limit=lim) for lim in (50.0, 75.0, 100.0)],
+}
+
+
+def build_library(price: pd.Series, pv_fc_mw: pd.Series, grid: bool = False) -> pd.DataFrame:
+    """All library curves in kW per representative device, indexed like `price`.
+    grid=False: one default device per family; grid=True: the car families get a small grid of
+    settings (arrival/departure times, price limits), see GRID."""
+    t_local = price.index.tz_convert(TZ)
+    p = price.to_numpy()
+    house = _house(price.index)
+    day = pd.factorize(t_local.normalize())[0]
+    hour = np.asarray(t_local.hour)
+    cols = virtual_battery_responses(price, pv_fc_mw, None)[FAMILIES["original"]].copy()
+    for lim in (40, 70, 100):
+        cols[f"batt_limit_{lim}"] = _batt_limit(p, house, lim)
+    cols["optimizer"] = _optimizer(p, house, day, hour)
+    for kind in ("ev_cheapest", "ev_continuous", "ev_limit"):
+        if not grid:
+            cols[kind] = _car(p, t_local, kind)
+            continue
+        for g in GRID[kind]:
+            tag = "_".join(f"{k[0]}{v:g}" for k, v in g.items())
+            cols[f"{kind}_{tag}"] = _car(p, t_local, kind, **g)
+    return cols
+
+
+# The library's OWN assumed setting ranges for its representative fleets. Deliberately not the
+# herd's (foreign.HERD_RANGES): narrower or shifted, as a supplier would guess them from product
+# defaults: battery limits 30-90 instead of 40-110, cars 17-21 h / 6-8 h instead of 16.5-20.5 /
+# 5.5-8.5, all 11 kW instead of a 3.7/7.4/11 kW mix, 10 kWh per night instead of 8, plugged in
+# 80 % instead of 70 % of nights, car limits 40-90 instead of 50-100. House load: standard profile.
+LIBRARY_RANGES = {
+    "batt_limit": (30.0, 90.0), "wear": (15.0, 35.0), "cap": (9.0, 11.0), "pmax": (4.5, 5.5),
+    "car_kw": ((11.0,), (1.0,)), "arrive": (17.0, 21.0), "depart": (6.0, 8.0),
+    "car_limit": (40.0, 90.0), "need_kwh": 10.0, "plug_prob": 0.8,
+}
+FLEET_FAMILIES = {"evcc_battery": "batt_fleet", "optimizer": "optimizer_fleet", "ev_cheapest": "ev_cheapest_fleet",
+                  "ev_continuous": "ev_continuous_fleet", "ev_limit": "ev_limit_fleet"}
+
+
+def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int = 60, seed: int = 999) -> pd.DataFrame:
+    """Library of representative FLEETS: per family the average device (kW) of a small simulated
+    fleet with the library's own assumed setting ranges (LIBRARY_RANGES), plus the original three
+    curves. A fleet average is smooth like a real herd; one device with fixed settings is spiky."""
+    from .foreign import ForeignConfig, simulate_foreign
+    house_kw = pd.Series(house_shape(price.index) * 4500 / 8766, index=price.index)  # public profile
+    cols = virtual_battery_responses(price, pv_fc_mw, None)[FAMILIES["original"]].copy()
+    for fam, name in FLEET_FAMILIES.items():
+        cfg = ForeignConfig(n_devices=n_per_family, shares={fam: 1.0}, seed=seed, ranges=dict(LIBRARY_RANGES))
+        cols[name] = simulate_foreign(price, house_kw, cfg, causal=True)[fam].to_numpy() * 1000 / n_per_family
+    return cols
+
+
+def without(lib: pd.DataFrame, family: str) -> pd.DataFrame:
+    """The library without every curve of one family (works for default and grid libraries)."""
+    if family in FLEET_FAMILIES and FLEET_FAMILIES[family] in lib.columns:
+        return lib.drop(columns=FLEET_FAMILIES[family])
+    if family == "batt_limit" or family == "original":
+        return lib.drop(columns=FAMILIES[family])
+    return lib.drop(columns=[c for c in lib.columns if c == family or c.startswith(family + "_")])

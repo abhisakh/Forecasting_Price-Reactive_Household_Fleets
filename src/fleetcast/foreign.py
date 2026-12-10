@@ -34,12 +34,20 @@ from .strategies import _run
 FOREIGN = ("evcc_battery", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit")
 
 
+HERD_RANGES = {  # the herd's settings (Study D truth)
+    "batt_limit": (40.0, 110.0), "wear": (10.0, 40.0), "cap": (8.0, 12.0), "pmax": (4.0, 6.0),
+    "car_kw": ((3.7, 7.4, 11.0), (0.15, 0.25, 0.60)), "arrive": (16.5, 20.5), "depart": (5.5, 8.5),
+    "car_limit": (50.0, 100.0), "need_kwh": 8.0, "plug_prob": 0.7,
+}
+
+
 @dataclass
 class ForeignConfig:
     n_devices: int = 371
     shares: dict = field(default_factory=lambda: {"evcc_battery": 0.4, "optimizer": 0.2, "ev_cheapest": 0.2,
                                                    "ev_continuous": 0.1, "ev_limit": 0.1})
     seed: int = 7
+    ranges: dict = field(default_factory=lambda: dict(HERD_RANGES))
 
 
 def _house_kw(home_kw: np.ndarray, n: int, rng) -> np.ndarray:
@@ -48,18 +56,20 @@ def _house_kw(home_kw: np.ndarray, n: int, rng) -> np.ndarray:
     return np.clip(home_kw[:, None] * scale[None, :], 0.05, None)
 
 
-def _batteries(kind: str, price: np.ndarray, day: np.ndarray, hour: np.ndarray, home_kw, n, rng):
-    cap = rng.uniform(8, 12, n)
-    pmax = rng.uniform(4, 6, n)
+def _batteries(kind: str, price: np.ndarray, day: np.ndarray, hour: np.ndarray, home_kw, n, rng, R):
+    cap = rng.uniform(*R["cap"], n)
+    pmax = rng.uniform(*R["pmax"], n)
     eta = 0.95
     house = np.minimum(_house_kw(home_kw, n, rng), pmax[None, :])
+    limit = rng.uniform(*R["batt_limit"], n)  # EUR/MWh spot equivalent of the owner's limit
+    wear = rng.uniform(*R["wear"], n)
+    # all per-device settings are drawn BEFORE the per-quarter-hour noise, so a shorter series
+    # gets the same devices (needed for the no-look-ahead property of forecast curves)
     jit = rng.normal(0, 0.5, (len(price), n))
     if kind == "evcc_battery":
-        limit = rng.uniform(40, 110, n)  # EUR/MWh spot equivalent of the owner's limit
         cheap = (price[:, None] + jit) < limit[None, :]
         return _run(cheap * pmax[None, :], ~cheap * house, cap, pmax, eta, 0.2)
     # optimizer
-    wear = rng.uniform(10, 40, n)
     d_in = np.zeros((len(price), n))
     d_out = np.zeros((len(price), n))
     for d in np.unique(day):
@@ -82,41 +92,79 @@ def _batteries(kind: str, price: np.ndarray, day: np.ndarray, hour: np.ndarray, 
     return _run(d_in, d_out, cap, pmax, eta, 0.2)
 
 
-def _cars(kind: str, price: np.ndarray, t_local: pd.DatetimeIndex, rng, n) -> np.ndarray:
+def _cars(kind: str, price: np.ndarray, t_local: pd.DatetimeIndex, rng, n, R, causal: bool = False) -> np.ndarray:
+    """causal=False (the simulated truth): a car plugged in on the evening of day D plans with
+    the real prices of the next morning (published at 12:45 on D, so the car knows them).
+    causal=True (for forecast curves): every value of day D may only use prices up to the end
+    of D. Evening slots of D come from a plan in which the unknown next morning is replaced by
+    THIS morning's prices; morning slots of D come from the real plan of the night before
+    (its prices, D-1 evening and D morning, are known when D is forecast)."""
     T = len(price)
-    p_ch = rng.choice([3.7, 7.4, 11.0], size=n, p=[0.15, 0.25, 0.60])
-    arrive = rng.uniform(16.5, 20.5, n)
-    depart = rng.uniform(5.5, 8.5, n)
-    limit = rng.uniform(50, 100, n)
+    p_ch = rng.choice(R["car_kw"][0], size=n, p=R["car_kw"][1])
+    arrive = rng.uniform(*R["arrive"], n)
+    depart = rng.uniform(*R["depart"], n)
+    limit = rng.uniform(*R["car_limit"], n)
+    base = int(rng.integers(2 ** 31))  # per-day streams: day d's draws do not depend on the series length
     hours = np.asarray(t_local.hour + t_local.minute / 60)
     day = pd.factorize(t_local.normalize())[0]
-    jit = rng.normal(0, 0.5, (T, n))
+    jit = np.zeros((T, n))
+    for d in range(day.max() + 1):
+        rows = np.flatnonzero(day == d)
+        jit[rows] = np.random.default_rng([base, d, 1]).normal(0, 0.5, (len(rows), n))
     grid = np.zeros((T, n))
-    for d in range(day.max()):
-        today, tomorrow = np.flatnonzero(day == d), np.flatnonzero(day == d + 1)
+    n_days = day.max() + 1
+    for d in range(n_days):
+        today = np.flatnonzero(day == d)
+        tomorrow = np.flatnonzero(day == d + 1)
+        rd = np.random.default_rng([base, d, 2])
+        plugged = rd.random(n) <= R["plug_prob"]  # plugged in and something needed tonight
+        need_all = np.minimum(rd.lognormal(np.log(R["need_kwh"]), 0.6, n), 40) / 0.9  # from the grid, incl. losses
         for i in range(n):
-            if rng.random() < 0.3:  # not plugged in or nothing needed tonight
+            if not plugged[i]:
                 continue
-            need_kwh = min(rng.lognormal(np.log(8), 0.6), 40) / 0.9  # from the grid, incl. losses
-            win = np.r_[today[hours[today] >= arrive[i]], tomorrow[hours[tomorrow] < depart[i]]]
-            if len(win) == 0:
-                continue
-            k = int(np.ceil(need_kwh / (p_ch[i] * 0.25)))
-            k = min(k, len(win))
-            if kind == "ev_cheapest":
-                pick = win[np.argsort(price[win] + jit[win, i], kind="stable")[:k]]
-            elif kind == "ev_continuous":
-                pick = win[-k:]
-            else:  # ev_limit
-                below = win[(price[win] + jit[win, i]) < limit[i]][:k]
-                rest = k - len(below)
-                pick = np.r_[below, [w for w in win[::-1] if w not in set(below)][:rest]] if rest > 0 else below
-            grid[np.asarray(pick, int), i] = p_ch[i]
+            need_kwh = need_all[i]
+            evening = today[hours[today] >= arrive[i]]
+            tmorning = tomorrow[hours[tomorrow] < depart[i]]
+            k_need = int(np.ceil(need_kwh / (p_ch[i] * 0.25)))
+
+            def plan(idx_prices, idx_target):
+                if len(idx_prices) == 0:
+                    return np.array([], int)
+                k = min(k_need, len(idx_prices))
+                pp = price[idx_prices] + jit[idx_prices, i]
+                pos = np.arange(len(idx_prices))
+                if kind == "ev_cheapest":
+                    pick = pos[np.argsort(pp, kind="stable")[:k]]
+                elif kind == "ev_continuous":
+                    pick = pos[-k:]
+                else:  # ev_limit
+                    below = pos[pp < limit[i]][:k]
+                    rest = [q for q in pos[::-1] if q not in set(below)][: k - len(below)]
+                    pick = np.r_[below, rest].astype(int)
+                return idx_target[pick]
+
+            if not causal or len(tomorrow) == 0 and not causal:
+                tgt = plan(np.r_[evening, tmorning], np.r_[evening, tmorning])
+            else:
+                # evening slots of day D: next morning unknown -> this morning's prices stand in
+                proxy = today[hours[today] < depart[i]]
+                if len(tmorning):
+                    proxy = proxy[:len(tmorning)]
+                ev_plan = plan(np.r_[evening, proxy], np.r_[evening, -np.ones(len(proxy), int)])
+                ev_part = ev_plan[np.isin(ev_plan, evening)]
+                # morning slots of day D+1: the real plan (prices of D evening and D+1 morning are
+                # both known when the forecast for D+1 is made)
+                mo_plan = plan(np.r_[evening, tmorning], np.r_[evening, tmorning]) if len(tmorning) else np.array([], int)
+                mo_part = mo_plan[np.isin(mo_plan, tmorning)]
+                tgt = np.r_[ev_part, mo_part].astype(int)
+            grid[tgt[tgt >= 0], i] = p_ch[i]
     return grid
 
 
-def simulate_foreign(price: pd.Series, home_kw: pd.Series, cfg: ForeignConfig = ForeignConfig()) -> pd.DataFrame:
-    """Grid effect (MW) per behaviour and 'total'. home_kw: average real home load (kW, >= 0)."""
+def simulate_foreign(price: pd.Series, home_kw: pd.Series, cfg: ForeignConfig = ForeignConfig(),
+                     causal: bool = False) -> pd.DataFrame:
+    """Grid effect (MW) per behaviour and 'total'. home_kw: average real home load (kW, >= 0).
+    causal=True only for forecast curves (cars plan the next morning without its prices)."""
     rng = np.random.default_rng(cfg.seed)
     t_local = price.index.tz_convert(TZ)
     p = price.to_numpy()
@@ -130,9 +178,9 @@ def simulate_foreign(price: pd.Series, home_kw: pd.Series, cfg: ForeignConfig = 
             out[kind] = np.zeros(len(p))
             continue
         if kind in ("evcc_battery", "optimizer"):
-            g = _batteries(kind, p, day, hour, hk, n, rng)
+            g = _batteries(kind, p, day, hour, hk, n, rng, cfg.ranges)
         else:
-            g = _cars(kind, p, t_local, rng, n)
+            g = _cars(kind, p, t_local, rng, n, cfg.ranges, causal=causal)
         out[kind] = g.sum(axis=1) / 1000.0
     df = pd.DataFrame(out, index=price.index)
     df["total"] = df[list(FOREIGN)].sum(axis=1)

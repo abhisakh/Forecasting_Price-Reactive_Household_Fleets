@@ -39,6 +39,13 @@ best: joint hybrid B, 85–90 % of the herd cost removed). Full run 15+ minutes;
 the held-out test. Data: `docs/DATA_SOURCES.md`; result: Step 9 in
 the findings.
 
+Study D (foreign herd): `python scripts/study_d_foreign_herd.py` (original 3 curves) and
+`python scripts/study_d_library.py` (extended behaviour library, held-out families, placebo) →
+`outputs/study_d/`. Same real feeders; the herd follows evcc/EMHASS-style rules with random
+settings. Preview (10 Dec, no scikit-learn): original curves remove 7 % of the herd cost; a library
+of representative fleets with its own assumed settings removes 59 % (ceiling 78 %), 36–59 % with
+one family held out, and does no harm without a herd. Mac run pending. Result: Step 10.
+
 Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half
 way through, uncertainty bands.
 
