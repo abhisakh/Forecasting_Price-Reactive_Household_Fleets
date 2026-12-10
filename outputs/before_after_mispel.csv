@@ -1,0 +1,11 @@
+regime,national_batteries,grid_mwh_per_battery_year,peak_unplanned_gw,eur_blind,eur_average,eur_lag2
+before MiSpeL (one-way),0,1.44,0.0,-2.7,-2.5,-0.6
+before MiSpeL (one-way),50000,1.44,0.12,5.2,3.5,4.7
+before MiSpeL (one-way),100000,1.44,0.25,13.0,9.3,9.9
+before MiSpeL (one-way),250000,1.44,0.62,37.4,27.3,26.5
+before MiSpeL (one-way),500000,1.44,1.24,81.4,60.6,57.0
+after MiSpeL (two-way),0,6.66,0.0,-48.6,-33.2,-32.6
+after MiSpeL (two-way),50000,6.66,0.12,27.1,3.9,0.3
+after MiSpeL (two-way),100000,6.66,0.25,101.0,39.5,31.4
+after MiSpeL (two-way),250000,6.66,0.62,323.9,146.2,122.9
+after MiSpeL (two-way),500000,6.66,1.24,743.7,349.2,300.2

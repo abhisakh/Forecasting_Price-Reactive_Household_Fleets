@@ -1,0 +1,6 @@
+national_batteries,pct_qh_crossing_zero,pct_of_abs_shift_from_crossings,blind_with step,lag2_with step,blind_no step,lag2_no step
+25000,0.9,29.4,-10.4,-15.3,-10.7,-15.8
+50000,1.8,32.6,27.1,0.3,26.6,-0.0
+100000,3.5,37.8,101.0,31.4,99.9,30.8
+250000,7.4,48.5,323.9,122.9,321.5,121.7
+500000,10.1,53.0,743.7,300.2,743.3,301.3

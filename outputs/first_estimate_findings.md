@@ -1,0 +1,130 @@
+# Findings so far (revised 9 Dec 2026)
+
+Every number below is printed by the script named next to it. Unless stated otherwise:
+market data 1 Oct 2025 – 31 Oct 2026; settlement over the **366 days from 31 Oct 2025**
+(the first 30 days are a warm-up for the history-based baselines); values are EUR per
+battery per year, positive = cost to the supplier.
+
+## Corrections in this revision
+1. **Battery energy balance.** The first simulator drew the number of charging and selling
+   quarter-hours independently, so 43 % of devices planned to sell more than they could charge
+   and the fleet drained (mean charge 50 % -> 4 % over the year). Now N (charge) and M (sell)
+   follow from each battery's size, power and losses, plus the same small slack: one
+   energy-neutral cycle per day (daily peak charge 98 % on average, no drift; 9.6 kWh in,
+   8.7 kWh out per day). Tests: `test_every_device_cycles_fully` checks each device, not the
+   fleet average (10th percentile of the per-device typical daily peak must exceed 0.9; the old
+   rule gives 0.69 on synthetic and 0.71 on real prices, the new one 1.00), and
+   `test_fleet_is_energy_neutral` checks the aggregate in/out ratio (which the old rule also passed).
+2. **reBAP step at zero.** The data show a step of about 30 EUR/MWh where the grid flips from
+   long to short (−20 just below zero, +10 just above). The first curve interpolated across it
+   (value at zero −4.5). The curve is now fitted separately for long and short grid, so the step
+   is kept. Test: `test_spread_curve_keeps_step_at_zero`.
+3. **Unsourced numbers.** The weighted trend slope is now computed and printed by
+   `solar_battery_trend.py`. The earlier "−31 to −43" range mixed two periods (−31 = all 396 days
+   without warm-up, −43 = 366 days); only the 366-day number is used now.
+4. **Baseline choice.** Results are now reported against four simple baselines. The sign of the
+   net settlement at historical reBAP depends on which one is used, so it is not a robust result.
+
+## Step 1 – Imbalance at historical reBAP (`first_estimate.py`)
+| Baseline (fleet part only) | Error MAE, kW per battery | Imbalance MWh/yr | Net settlement |
+|---|---|---|---|
+| Blind (ignores batteries) | 0.76 | 6.7 | −48.6 |
+| 28-day average profile | 0.72 | 6.4 | −33.2 |
+| Same time 2 days earlier (realistic persistence) | 0.71 | 6.2 | −32.6 |
+| Same time yesterday (optimistic: not complete at bid time) | 0.71 | 6.2 | **+5.7** |
+| Oracle (perfect price-aware) | 0 | 0 | 0 |
+
+- Simple baselines hardly beat blind (MAE −5 to −7 %): the fleet's timing follows each day's
+  price shape, which history-based forecasts cannot see.
+- The **net** settlement at historical reBAP is a small number whose **sign depends on the
+  baseline** (−49 to +6). Robust results are the **volume** (about 6–7 MWh per battery per year
+  unplanned) and the poor accuracy of history-based baselines, not the sign.
+
+## Step 2 – Fleet feedback on the system imbalance and reBAP (`herding_feedback.py`)
+Curve: reBAP − day-ahead vs NRV-Saldo, fitted separately for long and short grid; beyond the
+observed ±2.6 GW extended linearly (about +0.12–0.13 EUR/MWh per MW).
+
+| Steered batteries in DE | Unplanned | Blind | 28-day average | 2-day persistence |
+|---|---|---|---|---|
+| 0 | – | −48.6 | −33.2 | −32.6 |
+| 25,000 | 100 % | +27.1 | +4.0 | +0.3 |
+| 50,000 | 50 % | +27.1 | +4.0 | +0.3 |
+| 100,000 | 100 % / 50 % | +249 / +101 | +110 / +40 | +92 / +31 |
+| 500,000 | 100 % / 50 % | +1,652 / +744 | +786 / +349 | +679 / +300 |
+
+Break-even: about 25,000 fully unplanned (or 50,000 half-unplanned) batteries for the
+history-based baselines. Results above about 0.5 million batteries rely on the linear
+extension and on one strategy for all devices; treat them as upper bounds.
+
+## Step 3 – Sources of the imbalance, before vs after MiSpeL
+`imbalance_sources.py` (1 Oct 2025 – 30 Sep 2026): day-ahead load, solar and wind forecast
+errors explain 4.4 % of NRV-Saldo variance (load 2.6, solar 1.8, wind ~0.1); a one-way battery
+fleet of 100k–300k with half unplanned would add 0.4–3.8 %; 95 % is not explained with public
+data (most day-ahead errors are traded away intraday).
+
+`before_after_mispel.py` (50 % unplanned):
+| Steered batteries | Before (one-way), blind / 2-day | After (two-way), blind / 2-day |
+|---|---|---|
+| 0 | −2.7 / −0.6 | −48.6 / −32.6 |
+| 100,000 | +13.0 / +9.9 | +101.0 / +31.4 |
+| 250,000 | +37.4 / +26.5 | +323.9 / +122.9 |
+| 500,000 | +81.4 / +57.0 | +743.7 / +300.2 |
+Grid exchange per battery: 1.4 MWh/yr before, 6.7 MWh/yr after.
+
+## Step 4 – Solar-battery fingerprint 2019–2026 (`solar_battery_trend.py`)
+Evening cloudy-minus-sunny gap per year: −45 to +88 MW, most intervals include zero.
+Weighted trend vs home-battery capacity: +1.6 MW per GWh, 95 % CI ± 3.7 (summer only:
++1.7 ± 7.0). No detectable fingerprint. Software timeline: Tibber DE May 2020; Heartbeat AI
+Apr 2022 (optimising from 2023, intraday Nov 2024); §41a dynamic tariffs Jan 2025; MiSpeL Oct 2026.
+
+## Step 5 – Trend of the imbalance itself (`nrv_yearly_stats.py` -> `nrv_yearly_stats.csv`)
+Size flat since 2020 (std 444–473 MW; 574 in 2019; quarter-hours beyond ±1 GW 7.6 % in 2019,
+3.4–4.4 % since). Midday (10:00–16:59) changed from short (+34 to +61 MW, 2019–21) to long
+(−30 / −27 MW in 2025 / 2026); evenings (17:00–20:59) stay short (+91 MW in 2026). A two-way
+fleet charges at midday and sells in the evening, i.e. against today's pattern, which is why it
+gains at historical reBAP while small and overshoots once large.
+
+## Step 6 – Forecaster comparison on a mixed fleet (`compare_forecasters.py`, revised 10 Dec 2026)
+Fleet: 1,000 homes with batteries, 30 % cheapest-N, 20 % threshold, 20 % staggered VPP, 30 %
+solar self-consumption. Truth uses actual PV; forecasters see only totals up to D-2, day-D prices
+and the day-ahead PV forecast. 366 scored days. Revised after review: solar now yields 1,000
+kWh/kWp/yr (was 0.73 x that), house load has a household shape (evening peak, peak/trough 8.3),
+and the ridge features no longer use a whole-series maximum (look-ahead, 4th-decimal effect).
+
+| Forecast (MAE, kW per home) | Study A: batteries only | Study B: household + PV + noise |
+|---|---|---|
+| Blind (normal forecast only) | 0.65 | 0.67 |
+| 28-day average | 0.41 | 0.42 |
+| 2-day persistence | 0.46 | 0.48 |
+| Ridge on price features | 0.27 | 0.28 |
+| Gradient boosting on price features | 0.17 (earlier calibration; rerun on Mac) | rerun on Mac |
+| **Virtual battery (v0)** | **0.12** | **0.15** |
+| Oracle (batteries known) | 0 | 0.08 (PV forecast error + noise remain) |
+
+- Learned weights roughly recover the hidden mix in both studies (A: 279/150/239/275,
+  B: 281/147/238/275 vs true 300/200/200/300).
+- Home advantage: with one behaviour removed from the model, MAE rises to 0.18–0.27 (A) and
+  0.21–0.29 (B); missing the dominant cheapest-N behaviour hurts most and is worse than gradient
+  boosting. A hybrid (virtual battery + boosting on the rest) is the next model.
+- Study A treats the self-consumption homes' battery effect as a difference to the same home
+  without a battery, while the other strategies are absolute grid power; this is coherent only
+  because Study A assumes the supplier forecasts those homes' load and PV perfectly. Study B
+  removes that assumption.
+- Self-consumption batteries exchange 3.7 MWh/yr with the grid (both directions), about half of
+  the price-driven strategies (6.7–6.9).
+- Settlement numbers at this level are small and noisy; accuracy is the cleaner comparison.
+
+## Open methodological points
+- Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
+- The virtual-battery model shares the simulator's strategy family; strategies outside that
+  family need testing (held-out test is a first step, not a full answer).
+- The unplanned share is an assumption (50 % / 100 %), not measured.
+- Linear extension of the reBAP curve beyond observed imbalances.
+- Shape of the curve near zero (`step_sensitivity.py`, 50 % unplanned): quarter-hours where the
+  added fleet makes the grid cross zero are only 0.9–10 % of quarter-hours but carry 29–53 % of
+  the reBAP shift (38 % at 100,000 batteries). Replacing the step with one smooth curve changes
+  the supplier's cost by at most 2.4 EUR per battery per year, because the smooth curve is also
+  steep around zero. So the results depend on reBAP changing sharply near zero, but not on
+  whether that change is modelled as a step or a steep ramp.
+- Baseline choice matters: report savings against the best realistic simple baseline
+  (2-day persistence), not against blind.

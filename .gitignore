@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+# raw downloads are large and re-downloadable; everything in outputs/ is tracked,
+# because it is the evidence behind every number in the findings file
+data/raw/*
+!data/raw/.gitkeep
