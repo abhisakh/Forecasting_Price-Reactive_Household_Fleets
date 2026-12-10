@@ -19,6 +19,11 @@ Done – forecasters (10 Dec): four-strategy mixed fleet; Study A (battery effec
 persistence, ridge, gradient boosting, virtual battery, and two hybrids; held-out-behaviour test.
 **Current best model: hybrid B** (virtual battery + gradient boosting on curves and raw features):
 0.095 kW per home in Study A, 0.132 in Study B, robust when a behaviour is missing.
+Done – real data (10 Dec): FeederBW, 26 residential Netze BW feeders (1,238 homes, 2023–25).
+No measurable price response in 2023–25 (Step 8). **Study C** (real feeders + simulated
+price-steered layer): the supplier's normal regression extended by the virtual-battery curves
+removes 84 % / 79 % of the herd's accuracy cost and learns almost no herd on the real feeders
+alone (placebo passed). Full run with gradient boosting and hybrid B on the Mac pending.
 Next: learning curve (how many weeks of data), fleet change half way, Kalman-style weight
 updating, uncertainty bands.
 
@@ -27,6 +32,7 @@ updating, uncertainty bands.
 |---|---|---|
 | `scripts/study_a_battery.py` | **Study A:** meter total = batteries' grid effect only; all forecasters incl. hybrids (with scikit-learn); held-out test | `outputs/study_a/` |
 | `scripts/study_b_household.py` | **Study B:** household load − rooftop PV + batteries + noise | `outputs/study_b/` |
+| `scripts/study_c_real_feeders.py` | **Study C:** real FeederBW feeders + simulated price-steered layer | `outputs/study_c/` |
 | `scripts/first_estimate.py` | Simulates a fleet on real prices; settles five forecasts at historical reBAP | `outputs/first_estimate.csv` |
 | `scripts/herding_feedback.py` | Adds a national fleet's unplanned reaction to the system imbalance and shifts reBAP | `outputs/herding_feedback.csv/.png` |
 | `scripts/before_after_mispel.py` | One-way (before Oct 2026) vs two-way (after) batteries | `outputs/before_after_mispel.csv` |
@@ -53,6 +59,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `experiment.py` | Forecast baselines: blind, 28-day average, same time 2 days earlier (`lag2`, realistic), same time yesterday (`lag1`, optimistic), oracle |
 | `strategies.py` | Mixed fleet: cheapest-N, threshold, staggered VPP, solar self-consumption on shared battery physics; representative "virtual battery" responses |
 | `evaluation.py` | Shared study machinery: load data and simulated fleet, run all forecasters, score, held-out test, save to `outputs/<study>/` |
+| `realstudy.py` | Study C: gap-filled real total, price layer, the supplier's normal forecast learned from meters, joint models (normal regression + virtual-battery curves or price features), boosting on their residual |
 | `realdata.py` | Loaders for FeederBW feeders, hourly prices, weather, BW holidays/day types |
 | `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights), ridge on price-rank features, gradient boosting (scikit-learn), and hybrids A (VB + boosting on the VB curves) and B (VB + boosting on curves + raw price/PV/time features) |
 | `balancing.py` | reBAP spread as a function of the system imbalance, fitted separately for long and short grid (keeps the step at zero); counterfactual spread |
@@ -83,7 +90,8 @@ Git repository (commits on the Mac; the shared workspace cannot delete git lock 
 `python -m pytest tests` (or run the functions in `tests/test_core.py` directly): clock-change days,
 German number parsing, settlement sign, battery limits, per-device full cycling, aggregate energy
 balance, the reBAP step at zero, non-negative weight fitting, the mixed-fleet total, missing-day
-detection, and no look-ahead in the ridge, virtual-battery and both hybrid forecasts (removing
+detection, no look-ahead in the ridge, virtual-battery and both hybrid forecasts and in Study C's
+normal and joint models, and recovery of a known herd by the joint virtual battery (removing
 later data must not change earlier forecasts; the hybrid test needs scikit-learn and is skipped
 without it).
 

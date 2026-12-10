@@ -140,3 +140,49 @@ def test_hybrid_has_no_lookahead():
     from fleetcast.strategies import virtual_battery_responses
     for v in ("curves", "full"):
         _no_lookahead(lambda y, p, pv, v=v: hybrid_forecast(y, virtual_battery_responses(p, pv, None), p, pv, v))
+
+
+def _real_like(y, p, pv):
+    """A RealData stand-in for Study C machinery on synthetic series."""
+    from fleetcast.realstudy import PRICE_STRATEGIES, RealData
+    from fleetcast.strategies import virtual_battery_responses
+    temp = pd.Series(10 + 5 * np.sin(np.arange(len(y)) / 96 * 2 * np.pi / 30), index=y.index)
+    resp = virtual_battery_responses(p, pv, None)[list(PRICE_STRATEGIES)]
+    return RealData(y, 100, p, pv, temp, resp, 0.0, 0.0)
+
+
+def test_study_c_joint_models_have_no_lookahead():
+    from fleetcast.realstudy import joint_forecast, normal_forecast
+
+    def joint_vb(y, p, pv):
+        d = _real_like(y, p, pv)
+        return joint_forecast(y, d, d.responses.to_numpy() / 1000.0, nonneg=True)[0].fillna(0.0)
+
+    _no_lookahead(lambda y, p, pv: normal_forecast(y, _real_like(y, p, pv)).fillna(0.0))
+    _no_lookahead(joint_vb)
+
+
+def test_joint_virtual_battery_recovers_herd_on_top_of_routine():
+    """Routine load + a herd of 50 representative batteries: weights must come back near 50."""
+    from fleetcast.realstudy import joint_forecast
+    market = synthetic_market(days=70)
+    idx = market.index
+    pv = pd.Series(np.clip(np.sin((idx.hour - 6) / 12 * np.pi), 0, None) * 30000, index=idx)
+    routine = pd.Series(0.3 + 0.1 * np.sin(idx.hour / 24 * 2 * np.pi), index=idx)
+    d = _real_like(routine, market["da"], pv)
+    y = routine + (d.responses * [20, 15, 15]).sum(axis=1) / 1000.0
+    d.y_real = y
+    _, W = joint_forecast(y, d, d.responses.to_numpy() / 1000.0, nonneg=True)
+    assert abs(W.iloc[-5:].to_numpy().sum(axis=1).mean() - 50) < 5
+
+
+def test_price_layer_loses_energy_each_cycle():
+    """Simulated price-steered batteries: exports = imports x round-trip efficiency (not lossless)."""
+    from fleetcast.strategies import MixConfig, simulate_mix
+    from fleetcast.realstudy import PRICE_SHARES
+    market = synthetic_market(days=30)
+    pv = pd.Series(0.0, index=market.index)
+    cfg = MixConfig(n_devices=60, shares=PRICE_SHARES)
+    tot = simulate_mix(market["da"], pv, None, cfg)["total"]
+    e_in, e_out = tot.clip(lower=0).sum(), -tot.clip(upper=0).sum()
+    assert e_in > e_out and abs(e_out / e_in - cfg.efficiency_one_way ** 2) < 0.03

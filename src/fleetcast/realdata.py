@@ -64,3 +64,31 @@ def day_type(index_utc: pd.DatetimeIndex) -> pd.Series:
     dt = np.where(loc.dayofweek == 5, 1, 0)
     dt = np.where((loc.dayofweek == 6) | np.isin(loc.date, BW_HOLIDAYS), 2, dt)
     return pd.Series(dt, index=index_utc)
+
+
+def fill_feeder_gaps(qh: pd.DataFrame) -> tuple[pd.DataFrame, float]:
+    """Fill missing quarter-hours per feeder from its own past (7, 14, 21 days earlier),
+    then from its median for that quarter-hour of the day. Returns (filled, share filled).
+    Only past values are used first, so the filled 'truth' does not borrow from the future
+    except in the rare median fallback."""
+    out = qh.copy()
+    missing = out.isna().to_numpy().mean()
+    for days in (7, 14, 21):
+        out = out.fillna(qh.shift(96 * days))
+    qod = (out.index.tz_convert("Europe/Berlin").hour * 4 + out.index.tz_convert("Europe/Berlin").minute // 15)
+    med = out.groupby(qod).transform("median")
+    return out.fillna(med), float(missing)
+
+
+def temperature_qh(index: pd.DatetimeIndex, feeders: list[int]) -> pd.Series:
+    """Mean air temperature over the given feeders, hourly values held for each quarter-hour."""
+    w = load_weather_hourly()
+    t = w[w.feeder.isin(feeders)].groupby("timestamp_UTC")["air_temperature_C"].mean()
+    return t.reindex(index, method="ffill")
+
+
+def national_pv_forecast_qh(index: pd.DatetimeIndex) -> pd.Series:
+    """SMARD day-ahead PV forecast for Germany in MW (public the day before)."""
+    f = pd.read_csv(RAW / "smard_solar_load_2019_2025.csv")
+    f.index = pd.to_datetime(f.pop("utc_start"), utc=True)
+    return (f["pv_fc"] * 4).reindex(index).interpolate().fillna(0.0)
