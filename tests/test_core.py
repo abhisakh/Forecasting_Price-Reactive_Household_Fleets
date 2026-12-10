@@ -129,3 +129,14 @@ def test_missing_day_is_reported():
     s = pd.Series(1.0, index=pd.date_range("2026-01-01", "2026-01-04", freq="15min", tz="UTC", inclusive="left"))
     s = s[s.index.tz_convert("Europe/Berlin").day != 2]
     assert (check_quarter_hours(s)["issue"].str.contains("missing day")).any()
+
+
+def test_hybrid_has_no_lookahead():
+    try:
+        import sklearn  # noqa: F401
+    except ImportError:
+        return  # optional dependency; runs on machines with scikit-learn
+    from fleetcast.models import hybrid_forecast
+    from fleetcast.strategies import virtual_battery_responses
+    for v in ("curves", "full"):
+        _no_lookahead(lambda y, p, pv, v=v: hybrid_forecast(y, virtual_battery_responses(p, pv, None), p, pv, v))

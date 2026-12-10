@@ -1,0 +1,50 @@
+# Studies and analyses — catalogue
+
+One entry per study or analysis: the question, the command, where the results go, and its
+status. Shared code lives in `src/fleetcast/`; each entry below has its own script with a
+documented header. Results and their interpretation are in
+[`outputs/first_estimate_findings.md`](../outputs/first_estimate_findings.md).
+
+Common to all: real market data (SMARD day-ahead prices, netztransparenz reBAP and NRV-Saldo,
+SMARD PV/load forecasts and actuals), 1 Oct 2025 – 31 Oct 2026 unless stated; settlement over
+the 366 days from 31 Oct 2025 (first 30 days are warm-up); EUR per battery/home per year,
+positive = cost to the supplier.
+
+## Forecaster studies (the core of the project)
+
+Shared machinery: `src/fleetcast/evaluation.py` (load data, run forecasters, score, held-out
+test, save). A new study only defines what the meters show (`y`) and the supplier's normal
+forecast (`base_fc`) — copy `scripts/study_a_battery.py` as a template.
+
+| Study | Question | Command | Results | Status |
+|---|---|---|---|---|
+| **A – battery effect only** | How well does each forecaster predict a hidden mixed fleet if household load and PV were forecast perfectly? Cleanest comparison of the forecasters. | `python scripts/study_a_battery.py` | `outputs/study_a/` | done; GBM and hybrids need a run on the Mac |
+| **B – realistic meter totals** | Does the ranking survive inside household load − rooftop PV + batteries + noise? Floor set by the PV forecast (oracle ≈ 0.08 kW/home). | `python scripts/study_b_household.py` | `outputs/study_b/` | done; GBM and hybrids need a run on the Mac |
+
+Forecasters in both: blind, 28-day average, 2-day persistence, ridge on price features,
+virtual battery, oracle; with scikit-learn also gradient boosting and hybrid A (VB + GBM on the
+virtual-battery curves only) and hybrid B (VB + GBM on curves + raw price/PV/time features).
+Held-out test: each virtual battery removed from the model in turn.
+
+Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half
+way through, uncertainty bands.
+
+## Market analyses (context and motivation)
+
+| Analysis | Question | Command | Results |
+|---|---|---|---|
+| First estimate | Imbalance volume and settlement of one-strategy fleet vs four baselines at historical reBAP | `python scripts/first_estimate.py --da data/raw/smard_day_ahead.csv --rebap data/raw/rebap.csv` | `outputs/first_estimate.csv` |
+| Herding feedback | When does an unplanned national fleet turn the supplier's gain into a cost? | `python scripts/herding_feedback.py` | `outputs/herding_feedback.csv/.png` |
+| Before vs after MiSpeL | One-way vs two-way batteries at the same fleet sizes | `python scripts/before_after_mispel.py` | `outputs/before_after_mispel.csv` |
+| Step sensitivity | Do results depend on the reBAP step at zero? | `python scripts/step_sensitivity.py` | `outputs/step_sensitivity.csv` |
+| Imbalance sources | Share of imbalance variance from load, wind, solar forecast errors and batteries | `python scripts/imbalance_sources.py` | `outputs/imbalance_sources.csv/.png` |
+| Solar-battery trend 2019–2026 | Do home batteries leave a sunny/cloudy fingerprint in the imbalance? | `python scripts/solar_battery_trend.py` | `outputs/solar_battery_trend.csv/.png` |
+| Imbalance trend 2019–2026 | Size and time-of-day pattern of the imbalance per year | `python scripts/nrv_yearly_stats.py` | `outputs/nrv_yearly_stats.csv` |
+
+Note: the market analyses use the one-strategy simulator (`simulator.py`); the forecaster
+studies use the four-strategy mix (`strategies.py`).
+
+## Superseded
+`outputs/archive/` holds result files from earlier versions (before the solar recalibration and
+the study split). `scripts/compare_forecasters.py --study battery|household` still works and
+simply runs the study scripts.

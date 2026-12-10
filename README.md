@@ -6,8 +6,9 @@ third-party software (Tibber, 1KOMMA5° Heartbeat, car apps, evcc) that reacts t
 the imbalance price (reBAP) on every quarter-hour where its forecast is wrong. This project builds
 a price-aware add-on forecaster for that hidden fleet and measures, in euros, what it changes.
 
-**Start here: [`outputs/first_estimate_findings.md`](outputs/first_estimate_findings.md)** — current
-results, corrections, and open methodological points. Every number there names the script that prints it.
+**Start here:** [`outputs/first_estimate_findings.md`](outputs/first_estimate_findings.md) for results,
+corrections and open methodological points (every number names the script that prints it), and
+[`docs/STUDIES.md`](docs/STUDIES.md) for the catalogue of studies: question, command, outputs, status.
 
 ## Status
 Done: market data pipeline, battery fleet simulator, euro settlement, feedback of the fleet on the
@@ -20,8 +21,8 @@ data), fleet-change test, Kalman-style weight updating, uncertainty bands.
 ## Scripts (run from the project folder)
 | Script | What it does | Output |
 |---|---|---|
-| `scripts/compare_forecasters.py --study battery` | **Main experiment, Study A:** meter total = batteries' grid effect only; blind, 28-day average, 2-day persistence, ridge, gradient boosting (if scikit-learn), virtual battery, oracle; held-out-behaviour test | `outputs/compare_forecasters_battery.csv`, `_heldout_battery`, `virtual_battery_weights_battery` |
-| `scripts/compare_forecasters.py --study household` | **Study B:** meter total = household load − rooftop PV + batteries + noise; all forecasters start from the supplier's normal load/PV forecast | same files with `_household` |
+| `scripts/study_a_battery.py` | **Study A:** meter total = batteries' grid effect only; all forecasters incl. hybrids (with scikit-learn); held-out test | `outputs/study_a/` |
+| `scripts/study_b_household.py` | **Study B:** household load − rooftop PV + batteries + noise | `outputs/study_b/` |
 | `scripts/first_estimate.py` | Simulates a fleet on real prices; settles five forecasts at historical reBAP | `outputs/first_estimate.csv` |
 | `scripts/herding_feedback.py` | Adds a national fleet's unplanned reaction to the system imbalance and shifts reBAP | `outputs/herding_feedback.csv/.png` |
 | `scripts/before_after_mispel.py` | One-way (before Oct 2026) vs two-way (after) batteries | `outputs/before_after_mispel.csv` |
@@ -44,6 +45,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `settlement.py` | `cost = (actual − bought) × 0.25 h × (reBAP − day-ahead)` |
 | `experiment.py` | Forecast baselines: blind, 28-day average, same time 2 days earlier (`lag2`, realistic), same time yesterday (`lag1`, optimistic), oracle |
 | `strategies.py` | Mixed fleet: cheapest-N, threshold, staggered VPP, solar self-consumption on shared battery physics; representative "virtual battery" responses |
+| `evaluation.py` | Shared study machinery: load data and simulated fleet, run all forecasters, score, held-out test, save to `outputs/<study>/` |
 | `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights) and ridge on price-rank features |
 | `balancing.py` | reBAP spread as a function of the system imbalance, fitted separately for long and short grid (keeps the step at zero); counterfactual spread |
 

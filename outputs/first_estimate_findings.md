@@ -97,15 +97,25 @@ and the ridge features no longer use a whole-series maximum (look-ahead, 4th-dec
 | 28-day average | 0.41 | 0.42 |
 | 2-day persistence | 0.46 | 0.48 |
 | Ridge on price features | 0.27 | 0.28 |
-| Gradient boosting on price features | 0.17 (earlier calibration; rerun on Mac) | rerun on Mac |
+| Gradient boosting on price features (run on the Mac) | 0.18 | 0.22 |
 | **Virtual battery (v0)** | **0.12** | **0.15** |
 | Oracle (batteries known) | 0 | 0.08 (PV forecast error + noise remain) |
+
+Share of the reducible error removed, (blind − model) / (blind − oracle): virtual battery 82 % (A) /
+87 % (B), gradient boosting 72 % / 77 %, ridge 59 % / 66 %, 28-day average 37 % / 41 %.
+RMSE: virtual battery 0.19 / 0.23, gradient boosting 0.34 / 0.36 kW.
+
+**Study B's floor is set by the PV forecast, not by the batteries.** Decomposing Study B's blind
+error: battery effect 0.65 kW per home, PV forecast error 0.07, meter noise 0.01. No battery model
+can remove the PV part, so Study B's oracle sits at 0.08 and its "% vs blind" figures compress
+towards the blind baseline for reasons unrelated to the battery forecasters. Study A is the cleaner
+comparison of the forecasters themselves; Study B shows the result survives realistic meter data.
 
 - Learned weights roughly recover the hidden mix in both studies (A: 279/150/239/275,
   B: 281/147/238/275 vs true 300/200/200/300).
 - Home advantage: with one behaviour removed from the model, MAE rises to 0.18–0.27 (A) and
-  0.21–0.29 (B); missing the dominant cheapest-N behaviour hurts most and is worse than gradient
-  boosting. A hybrid (virtual battery + boosting on the rest) is the next model.
+  0.21–0.29 (B). Missing a minor behaviour still roughly ties gradient boosting (0.18 / 0.22);
+  missing the dominant cheapest-N behaviour is clearly worse. A hybrid (virtual battery + boosting on the rest) is the next model.
 - Study A treats the self-consumption homes' battery effect as a difference to the same home
   without a battery, while the other strategies are absolute grid power; this is coherent only
   because Study A assumes the supplier forecasts those homes' load and PV perfectly. Study B

@@ -72,7 +72,7 @@ def house_shape(index: pd.DatetimeIndex) -> np.ndarray:
                 + 1.0 * np.exp(-((x - 19.5) / 1.8) ** 2))
     grid = np.arange(96) / 4 + 0.125
     day_part = daily(np.asarray(h)) / daily(grid).mean()
-    season = 1 + 0.25 * np.cos(2 * np.pi * (local.dayofyear - 15) / 365.25)
+    season = 1 + 0.25 * np.cos(2 * np.pi * (local.day_of_year - 15) / 365.25)
     return day_part * np.asarray(season)
 
 
