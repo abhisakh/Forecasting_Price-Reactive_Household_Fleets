@@ -124,6 +124,39 @@ comparison of the forecasters themselves; Study B shows the result survives real
   the price-driven strategies (6.7–6.9).
 - Settlement numbers at this level are small and noisy; accuracy is the cleaner comparison.
 
+## Step 7 – Hybrid models (`study_a_battery.py`, `study_b_household.py`, run on the Mac, 10 Dec 2026)
+Virtual battery first, then gradient boosting learns its remaining error. Hybrid A sees only the
+four virtual-battery curves and the VB forecast; hybrid B also sees the raw price/PV/time features.
+
+| MAE kW per home (reducible error removed) | Study A | Study B |
+|---|---|---|
+| Gradient boosting alone | 0.184 (72 %) | 0.216 (77 %) |
+| Virtual battery | 0.118 (82 %) | 0.154 (87 %) |
+| Hybrid A: curves only | 0.131 (80 %) | 0.162 (86 %) |
+| **Hybrid B: curves + raw features** | **0.095 (86 %)** | **0.132 (91 %)** |
+
+RMSE: hybrid B 0.144 / 0.200 vs virtual battery 0.193 / 0.234 and gradient boosting 0.338 / 0.362.
+
+Held-out behaviour (one virtual battery removed), MAE kW per home, Study A / Study B:
+
+| Missing | Virtual battery | Hybrid A | Hybrid B |
+|---|---|---|---|
+| cheapest-N | 0.268 / 0.294 | 0.257 / 0.276 | **0.120 / 0.157** |
+| threshold | 0.196 / 0.220 | 0.228 / 0.241 | **0.130 / 0.165** |
+| staggered | 0.176 / 0.207 | 0.199 / 0.219 | **0.116 / 0.152** |
+| self-consumption | 0.186 / 0.213 | 0.215 / 0.249 | **0.142 / 0.174** |
+
+- **Hybrid B is the best model in every setting**, 20 % below the virtual battery and about half
+  of gradient boosting's error. With any behaviour missing it still beats gradient boosting alone
+  (0.184 / 0.216) and, with cheapest-N missing, nearly matches the full virtual battery. The
+  held-out weakness of the structured model is removed.
+- **Hybrid A (curves only) does not help**: slightly worse than the virtual battery alone, and
+  worse in three of four held-out cases. After the virtual battery has used the curves, what is
+  left is mostly behaviour the curves cannot describe; giving gradient boosting the same curves
+  lets it refit noise. The raw price and time features are what carry information about
+  behaviour outside the curve family. So the hypothesis "the curves alone are enough" is not
+  supported; curves + raw features are needed.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

@@ -18,13 +18,15 @@ forecast (`base_fc`) — copy `scripts/study_a_battery.py` as a template.
 
 | Study | Question | Command | Results | Status |
 |---|---|---|---|---|
-| **A – battery effect only** | How well does each forecaster predict a hidden mixed fleet if household load and PV were forecast perfectly? Cleanest comparison of the forecasters. | `python scripts/study_a_battery.py` | `outputs/study_a/` | done; GBM and hybrids need a run on the Mac |
-| **B – realistic meter totals** | Does the ranking survive inside household load − rooftop PV + batteries + noise? Floor set by the PV forecast (oracle ≈ 0.08 kW/home). | `python scripts/study_b_household.py` | `outputs/study_b/` | done; GBM and hybrids need a run on the Mac |
+| **A – battery effect only** | How well does each forecaster predict a hidden mixed fleet if household load and PV were forecast perfectly? Cleanest comparison of the forecasters. | `python scripts/study_a_battery.py` | `outputs/study_a/` | done (incl. GBM and hybrids, Mac run 10 Dec) |
+| **B – realistic meter totals** | Does the ranking survive inside household load − rooftop PV + batteries + noise? Floor set by the PV forecast (oracle ≈ 0.08 kW/home). | `python scripts/study_b_household.py` | `outputs/study_b/` | done (incl. GBM and hybrids, Mac run 10 Dec) |
 
 Forecasters in both: blind, 28-day average, 2-day persistence, ridge on price features,
 virtual battery, oracle; with scikit-learn also gradient boosting and hybrid A (VB + GBM on the
 virtual-battery curves only) and hybrid B (VB + GBM on curves + raw price/PV/time features).
 Held-out test: each virtual battery removed from the model in turn.
+Current best model: hybrid B (Study A 0.095, Study B 0.132 kW per home; robust when a behaviour
+is missing). See Step 7 in the findings.
 
 Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half
 way through, uncertainty bands.
