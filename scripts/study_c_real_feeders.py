@@ -7,7 +7,8 @@ Question
 
 Data (docs/DATA_SOURCES.md)
     26 residential Netze BW low-voltage feeders, 1,238 homes, Apr 2023 - Mar 2025, 15 min;
-    gaps filled from the same feeder 7/14/21 days earlier. Real hourly DE-LU day-ahead prices of
+    gaps filled from the same feeder's past only (same weekday 1-9 weeks earlier, else the median
+    of its earlier values at that time of day). Real hourly DE-LU day-ahead prices of
     the same days (held for each quarter-hour), national day-ahead PV forecast (SMARD), feeder
     temperature (ICON-D2, used as a stand-in for a day-ahead temperature forecast).
 
@@ -43,7 +44,10 @@ How to read it
     back. No euros: reBAP is only on file from Oct 2025.
 
 Run
-    python scripts/study_c_real_feeders.py        (gradient boosting and hybrids need scikit-learn)
+    python scripts/study_c_real_feeders.py           full run, 15+ minutes on a laptop
+                                                     (731 days x ~40 model fits per day)
+    python scripts/study_c_real_feeders.py --quick   skips the held-out test (keeps heldout.csv)
+    Gradient boosting and hybrids need scikit-learn.
 Outputs
     outputs/study_c/results.csv, learned_mix.csv, heldout.csv
 """
@@ -52,7 +56,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,12 +66,13 @@ GROWTH_SHARE = 0.30
 
 
 def main() -> None:
+    quick = "--quick" in sys.argv  # skip the held-out test (about a third of the run time)
     pd.set_option("display.width", 220)
     data = rs.load_real()
     n_exist = int(round(data.battery_kw_mean / 5.0))
     n_growth = int(round(GROWTH_SHARE * data.homes))
     print(f"Study C: {data.homes} real homes, {data.y_real.index.min():%Y-%m-%d} .. {data.y_real.index.max():%Y-%m-%d}; "
-          f"{100*data.filled_share:.1f} % of feeder quarter-hours gap-filled")
+          f"{100*data.filled_share:.1f} % of feeder quarter-hour cells gap-filled (past only): {data.gap_report}")
     print(f"scenario sizes: existing = {n_exist} steered batteries ({data.battery_kw_mean:.0f} kW installed), "
           f"growth30 = {n_growth}\n")
 
@@ -89,7 +93,7 @@ def main() -> None:
         normal_cost = res.loc["normal forecast only (no prices)", "herd_cost_kw_per_home"]
         res["pct_of_herd_cost_removed"] = 100 * (normal_cost - res["herd_cost_kw_per_home"]) / normal_cost
         tables[f"stage2_{name}"], mixes[f"stage2_{name}"] = res, w
-        if name == "growth30":
+        if name == "growth30" and not quick:
             ho = rs.heldout(y, data, keep)
 
     out = ROOT / "outputs" / "study_c"
@@ -103,15 +107,17 @@ def main() -> None:
     for s in rs.PRICE_STRATEGIES:
         mix.loc[f"true {s}"] = [round(x * rs.PRICE_SHARES[s], 1) for x in sizes]
     mix.to_csv(out / "learned_mix.csv")
-    ho.to_csv(out / "heldout.csv", index=False)
+    if not quick:
+        ho.to_csv(out / "heldout.csv", index=False)
 
     for k, t in tables.items():
         print(f"--- {k} (kW per home) ---")
         print(t.round(4).to_string(), "\n")
     print("Learned virtual-battery mix (representative 10 kWh / 5 kW batteries) vs truth:")
     print(mix.to_string())
-    print("\nHeld-out behaviour, growth30, MAE kW per home:")
-    print(ho.round(4).to_string(index=False))
+    if not quick:
+        print("\nHeld-out behaviour, growth30, MAE kW per home:")
+        print(ho.round(4).to_string(index=False))
     for k, h in herds.items():
         e_in, e_out = h.clip(lower=0).sum() / 4, -h.clip(upper=0).sum() / 4
         print(f"herd {k}: mean |herd| {h.abs().mean()/data.homes*1000:.3f} kW per home; "

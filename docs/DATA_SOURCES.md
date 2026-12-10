@@ -78,8 +78,10 @@ All 26 residential feeders with coverage ≥ 90 %: 1,238 homes, portfolio mean 3
 | battery_light | 13 | 882 | 175 | 513 | 0.29 |
 | battery_heavy | 13 | 356 | 377 | 767 | 0.46 |
 
-Gaps: all 26 feeders are present in only 80.1 % of quarter-hours, so Study C must fill a
-missing feeder (e.g. from its own value one week earlier) rather than drop the quarter-hour.
+Gaps: 1.24 % of feeder quarter-hour cells are missing, but because any of 26 feeders can be
+missing, all 26 are present in only 80.1 % of portfolio quarter-hours (same data, different
+denominators). Study C fills each feeder from its own past only (`realdata.fill_feeder_gaps`):
+98.6 % from the same weekday 1–9 weeks earlier, 1.4 % from the median of earlier values.
 
 Weather: `weather_hourly.csv` written with `--weather-only` (radiation columns are named
 `.../m2` in the parquet); 40 feeders × 17,544 hours, complete. Radiation needs no time shift

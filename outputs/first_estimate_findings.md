@@ -205,58 +205,79 @@ b_dp < 0 and b_neg > 0. Standard errors clustered by day. Results:
   behaviour. Study C must give the virtual battery and the hybrids a proper PV/weather input,
   and check that their learned battery weights stay near zero on the real feeders alone.
 
-## Step 9 – Study C: real feeders + simulated price layer (`study_c_real_feeders.py`, 10 Dec 2026)
+## Step 9 – Study C: real feeders + simulated price layer (`study_c_real_feeders.py`, Mac run 10 Dec 2026)
 Real household load, rooftop PV, noise and self-consumption batteries of 26 FeederBW feeders
-(1,238 homes, Apr 2023 – Mar 2025; 1.2 % of feeder quarter-hours gap-filled from the same
-feeder's past). Only the price-steered layer is simulated, driven by the real hourly prices of
-the same days (two-way, cheapest-n / threshold / staggered; no simulated self-consumption, as
-the real one is in the data). The supplier's normal forecast is learned from the meters
-(calendar × day type, national day-ahead PV forecast, temperature; 56 days up to D−2; no prices).
-Workspace run without scikit-learn; gradient boosting and hybrid B follow on the Mac.
+(1,238 homes, Apr 2023 – Mar 2025). Only the price-steered layer is simulated, driven by the real
+hourly prices of the same days (two-way, cheapest-n / threshold / staggered, 95 % one-way
+efficiency; no simulated self-consumption, as the real one is in the data). The supplier's
+normal forecast is learned from the meters (quarter-hour × day type, national day-ahead PV
+forecast × hour, heating degrees; 56 days up to D−2; no prices). Full results:
+`outputs/study_c/results.csv` (13 forecasters × 4 stages).
 
-MAE in kW per home (herd cost = MAE with herd − MAE without herd, same forecaster):
+**Gaps.** 1.24 % of feeder quarter-hour *cells* are missing (22,710); because any of 26 feeders
+can be missing, only 80.1 % of *portfolio* quarter-hours have all 26 present (both numbers are
+right, different denominators). Since the review of 10 Dec, gaps are filled from the feeder's own
+past only: 98.6 % from the same weekday 1–9 weeks earlier, 1.4 % from the median of its earlier
+values at that time of day, none from later data. (The first version used a whole-series median
+for 24.5 % of filled cells, i.e. later data; the baseline MAE is unchanged at 0.0426.)
 
-| Forecaster | Real only | + 80 steered batteries | herd cost removed | + 371 (30 % of homes) | herd cost removed |
-|---|---|---|---|---|---|
-| normal forecast (no prices) | 0.043 | 0.061 | 0 % | 0.184 | 0 % |
-| residual: ridge price features | 0.039 | 0.051 | 38 % | 0.140 | 28 % |
-| residual: virtual battery | 0.043 | 0.056 | 27 % | 0.153 | 22 % |
-| joint: normal + ridge price features | 0.043 | 0.052 | 54 % | 0.124 | 43 % |
-| **joint: normal + virtual battery** | **0.043** | **0.045** | **84 %** | **0.073** | **79 %** |
-| oracle (herd known) | 0.043 | 0.043 | 100 % | 0.043 | 100 % |
+MAE in kW per home; "removed" = share of the normal forecast's herd cost won back (herd cost =
+MAE with herd − MAE without herd, same forecaster):
 
-- **Cost of ignoring the herd on real load:** the normal forecast's error rises by 43 %
-  (0.043 → 0.061) with 80 steered batteries and more than fourfold (→ 0.184) with 371.
-- **Placebo passed:** on the real feeders alone the joint virtual battery learns 1.7 batteries
-  on average (truth: none) and does not worsen the forecast (0.0425 vs 0.0426). The generic
-  price-feature model does worsen it slightly (0.0434): it fits noise that the non-negative
-  battery curves cannot.
-- **Learned herd:** 67 of 80 and 308 of 371 batteries; cheapest-n is found well (139 vs 148),
-  threshold devices are partly read as staggered (54 vs 111 and 115 vs 111).
+| Forecaster | Real only | + 80 (existing kW) | removed | + 44 avg. (headroom) | removed | + 371 (30 % of homes) | removed |
+|---|---|---|---|---|---|---|---|
+| normal forecast (no prices) | 0.0426 | 0.0611 | 0 % | 0.0516 | 0 % | 0.1835 | 0 % |
+| residual: ridge price features | 0.0393 | 0.0509 | 38 % | 0.0443 | 44 % | 0.1402 | 28 % |
+| residual: gradient boosting | 0.0458 | 0.0553 | 49 % | 0.0499 | 54 % | 0.1343 | 37 % |
+| residual: virtual battery | 0.0426 | 0.0560 | 27 % | 0.0483 | 36 % | 0.1529 | 22 % |
+| residual: hybrid A (curves only) | **0.0536** | 0.0655 | 36 % | 0.0576 | 55 % | 0.1928 | 1 % |
+| residual: hybrid B | **0.0492** | 0.0559 | 64 % | 0.0505 | 86 % | 0.1426 | 34 % |
+| joint: normal + ridge price features | 0.0434 | 0.0520 | 54 % | 0.0471 | 59 % | 0.1241 | 43 % |
+| normal + GBM on raw price features | 0.0459 | 0.0553 | 49 % | 0.0500 | 54 % | 0.1345 | 37 % |
+| joint: normal + virtual battery | 0.0425 | 0.0454 | 84 % | 0.0439 | 84 % | 0.0725 | 79 % |
+| **joint VB + GBM (hybrid B)** | 0.0440 | 0.0460 | **89 %** | 0.0449 | **90 %** | **0.0650** | **85 %** |
+| oracle (herd known) | 0.0426 | 0.0426 | 100 % | 0.0426 | 100 % | 0.0426 | 100 % |
+
+- **Cost of ignoring the herd on real load:** the normal forecast's error rises by 43 % with the
+  streets' own batteries on price mode, by 21 % with seasonal headroom, and more than fourfold
+  with 30 % of homes.
+- **Best model:** joint hybrid B (the supplier's regression extended by the virtual-battery
+  curves, then gradient boosting on its remaining error) removes 85–90 % of the herd cost and
+  has the lowest error with the large herd (0.065). With the small herds the plain joint virtual
+  battery is equally good in MAE (0.0454 vs 0.0460) and simpler.
+- **Placebo (real feeders, no herd) – mixed result.** The joint virtual battery learns 1.7
+  batteries (truth: none) and does not worsen the forecast (0.0425 vs 0.0426). But **6 of 13
+  forecasters are worse than the plain normal forecast** when there is no herd: residual hybrid A
+  +0.0110 (25 % worse than doing nothing), residual hybrid B +0.0066, normal + GBM +0.0033,
+  residual GBM +0.0032, joint hybrid B +0.0014, joint ridge +0.0008. Flexible models fit noise
+  when there is nothing to find. A supplier deploying any boosted model before a herd exists pays
+  for it; the non-negative virtual-battery curves are the only price model that stays harmless.
+  Practical consequence: switch on the boosting stage only once the virtual battery detects a
+  herd (learned weights clearly above zero).
 - **Design lesson:** a normal forecast learned from meters that contain the herd absorbs the
   herd's average daily shape. Price models fitted afterwards on its residual recover only
-  22–38 %; extending the supplier's regression by the virtual-battery curves and fitting it in
-  one go recovers 79–84 %. That is also the natural product form: an add-on to the supplier's
-  existing regression, not a separate model on top.
-- **Held-out behaviour (371 batteries):** the joint virtual battery stays at 0.085–0.120 when
-  one behaviour is missing from its curves (cheapest-n missing hurts most), still far better than
-  the normal forecast (0.184).
-- **Refinement (10 Dec): headroom for existing batteries.** The real batteries already use part
-  of their power and energy for self-consumption inside the measured data. Scenario
-  `existing_headroom` lets the price layer use only the free share (assumed 85 % in mid-winter,
-  25 % in mid-summer; on average 44 of the 80 batteries active). Result: the normal forecast's
-  error rises from 0.043 to 0.052 (+21 %); the joint virtual battery stays at 0.044 and removes
-  84 % of that herd cost (joint ridge 59 %); it learns 37 active batteries vs 44. The ranking
-  does not depend on the headroom assumption.
-- **Energy check:** the simulated layer is not lossless: 80 batteries import 536 MWh and export
-  484 MWh over two years (ratio 0.903 = 0.95²); a test now enforces this.
-- **§ 14a EnWG dimming not modelled:** dimming only applies during actual local congestion
-  (events not in the data) and never below 4.2 kW per device, so with 4–6 kW batteries it would
-  trim at most a third of a few devices' charging in rare hours. Module 3 time-variable grid fees
-  (fixed cheap windows that all devices share) are the more relevant extension for later.
-- Caveats: hourly prices (2023–25) make the herd blockier than in today's 15-min market; the
-  herd is simulated with the same behaviour families the virtual battery uses (home advantage
-  remains for the herd, not for the load); no euros (reBAP on file from Oct 2025 only).
+  1–64 % (residual hybrid A collapses to 1 % with the large herd); extending the supplier's
+  regression and fitting in one go recovers 79–90 %. That is also the natural product form.
+- **Learned herd: 83 % in every scenario** (66.6 of 80, 36.7 of 44, 307.9 of 371). The constant
+  ratio is a calibration property of the shared behaviour family (the representative 10 kWh /
+  5 kW battery vs the simulated 8–12 kWh / 4–6 kW devices), not evidence of generality; the
+  learned *count* is a scale, not a census. The held-out test is the partial answer: with one
+  behaviour missing from the curves, joint VB reaches 0.085–0.120 and joint hybrid B
+  0.072–0.083 (vs 0.065 with all curves and 0.184 for the normal forecast).
+- **Temperature (optimistic baseline):** the normal forecast uses the actual temperature of day D,
+  i.e. a perfect temperature forecast. With yesterday's temperature instead, its error is 0.0476
+  instead of 0.0426 (+11.8 %). A real day-ahead temperature forecast lies between the two, so
+  0.043 is the optimistic end; herd costs are differences and largely cancel.
+- **Energy check:** the layer is not lossless: 80 batteries import 536 MWh and export 484 MWh over
+  two years (0.903 = 0.95²); a test enforces this.
+- **§ 14a EnWG dimming not modelled:** dimming applies only during actual local congestion (events
+  not in the data) and never below 4.2 kW per device, so with 4–6 kW batteries it would trim at
+  most a third of a few devices' charging in rare hours. Module 3 time-variable grid fees
+  (cheap windows shared by all devices) are the more relevant later extension.
+- Caveats: hourly prices (2023–25) make the herd blockier than today's 15-min market; the herd
+  is simulated with the same behaviour family the virtual battery uses (home advantage remains for
+  the herd, not for the load); no euros (reBAP on file from Oct 2025 only). Run time: 15+ minutes
+  (`--quick` skips the held-out test).
 
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.

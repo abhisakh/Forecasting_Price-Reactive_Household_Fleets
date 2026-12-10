@@ -19,7 +19,7 @@ import pandas as pd
 
 from . import realdata as rd
 from .evaluation import Context, forecasters
-from .models import PV_SCALE_MW, _day_codes, hybrid_forecast, virtual_battery_forecast
+from .models import PV_SCALE_MW, _day_codes
 from .strategies import MixConfig, simulate_mix, virtual_battery_responses
 
 PRICE_STRATEGIES = ("cheapest_n", "threshold", "staggered")
@@ -36,14 +36,16 @@ class RealData:
     temp: pd.Series          # deg C
     responses: pd.DataFrame  # kW, representative price-steered batteries (public inputs only)
     battery_kw_mean: float   # installed battery kW in these feeders (mean of start and end)
-    filled_share: float
+    filled_share: float      # share of feeder quarter-hour CELLS filled (not of portfolio quarter-hours)
+    gap_report: dict | None = None
 
 
 def load_real() -> RealData:
     sel = rd.study_c_feeders()
     meta = pd.read_csv(rd.ROOT / "outputs/feederbw/feeder_selection.csv", index_col=0).loc[sel.index]
     qh = rd.load_feeders_15min()[sel.index.tolist()]
-    filled, share = rd.fill_feeder_gaps(qh)
+    gap_report: dict = {}
+    filled, share = rd.fill_feeder_gaps(qh, gap_report)
     idx = filled.index
     price = rd.load_prices_hourly().reindex(idx, method="ffill")
     pv_fc = rd.national_pv_forecast_qh(idx)
@@ -51,7 +53,7 @@ def load_real() -> RealData:
     resp = virtual_battery_responses(price, pv_fc, None)[list(PRICE_STRATEGIES)]
     bat = (meta["batteries_kW"] - meta["batteries_growth_kW"] / 2).sum()
     return RealData(filled.sum(axis=1) / 1000.0, int(sel["housing_units"].sum()), price, pv_fc,
-                    temp, resp, float(bat), share)
+                    temp, resp, float(bat), share, gap_report)
 
 
 def headroom(index: pd.DatetimeIndex) -> np.ndarray:

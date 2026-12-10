@@ -21,9 +21,13 @@ persistence, ridge, gradient boosting, virtual battery, and two hybrids; held-ou
 0.095 kW per home in Study A, 0.132 in Study B, robust when a behaviour is missing.
 Done – real data (10 Dec): FeederBW, 26 residential Netze BW feeders (1,238 homes, 2023–25).
 No measurable price response in 2023–25 (Step 8). **Study C** (real feeders + simulated
-price-steered layer): the supplier's normal regression extended by the virtual-battery curves
-removes 84 % / 79 % of the herd's accuracy cost and learns almost no herd on the real feeders
-alone (placebo passed). Full run with gradient boosting and hybrid B on the Mac pending.
+price-steered layer, Mac run with all 13 forecasters): **joint hybrid B** (the supplier's
+regression extended by the virtual-battery curves, then gradient boosting on its remaining
+error) removes 85–90 % of the herd's accuracy cost (0.065 kW/home with 30 % of homes steered vs
+0.184 for the normal forecast). Placebo on real feeders without a herd: the joint virtual
+battery stays harmless (learns 1.7 batteries), but 6 of 13 forecasters, including all boosted
+ones, are worse than the plain normal forecast, so boosting should switch on only once a herd
+is detected.
 Next: learning curve (how many weeks of data), fleet change half way, Kalman-style weight
 updating, uncertainty bands.
 

@@ -34,8 +34,9 @@ Real household load, PV, noise and self-consumption batteries from 26 FeederBW f
 price mode = 80 batteries; the same with seasonal headroom, 85 % free in winter, 25 % in summer;
 30 % of homes = 371). Stage 1 = real only (baseline and placebo),
 stage 2 = with herd. The supplier's normal forecast is learned from meters, so models are also
-fitted jointly with it ("joint: …"). Status: run in the workspace without scikit-learn
-(10 Dec); Mac run with GBM/hybrid B pending. Data: `docs/DATA_SOURCES.md`; result: Step 9 in
+fitted jointly with it ("joint: …"). Status: done (Mac run with all 13 forecasters, 10 Dec;
+best: joint hybrid B, 85–90 % of the herd cost removed). Full run 15+ minutes; `--quick` skips
+the held-out test. Data: `docs/DATA_SOURCES.md`; result: Step 9 in
 the findings.
 
 Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half

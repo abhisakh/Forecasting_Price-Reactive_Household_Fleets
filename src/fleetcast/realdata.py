@@ -61,23 +61,34 @@ def load_weather_hourly() -> pd.DataFrame:
 def day_type(index_utc: pd.DatetimeIndex) -> pd.Series:
     """0 = workday, 1 = Saturday, 2 = Sunday or BW holiday (local Berlin date)."""
     loc = index_utc.tz_convert("Europe/Berlin")
-    dt = np.where(loc.dayofweek == 5, 1, 0)
-    dt = np.where((loc.dayofweek == 6) | np.isin(loc.date, BW_HOLIDAYS), 2, dt)
+    dt = np.where(loc.day_of_week == 5, 1, 0)
+    dt = np.where((loc.day_of_week == 6) | np.isin(loc.date, BW_HOLIDAYS), 2, dt)
     return pd.Series(dt, index=index_utc)
 
 
-def fill_feeder_gaps(qh: pd.DataFrame) -> tuple[pd.DataFrame, float]:
-    """Fill missing quarter-hours per feeder from its own past (7, 14, 21 days earlier),
-    then from its median for that quarter-hour of the day. Returns (filled, share filled).
-    Only past values are used first, so the filled 'truth' does not borrow from the future
-    except in the rare median fallback."""
+def fill_feeder_gaps(qh: pd.DataFrame, report: dict | None = None) -> tuple[pd.DataFrame, float]:
+    """Fill missing quarter-hours per feeder using only its own PAST:
+    1. the same quarter-hour 1, 2, ..., 9 weeks earlier (same weekday),
+    2. else the median of all earlier values at that quarter-hour of the day (expanding, past only),
+    3. else (only possible in the first days of the series, inside the warm-up that no score
+       uses) the first later value at that quarter-hour of the day.
+    Returns (filled, share of cells that were missing); `report` receives the counts per rule."""
     out = qh.copy()
-    missing = out.isna().to_numpy().mean()
-    for days in (7, 14, 21):
-        out = out.fillna(qh.shift(96 * days))
-    qod = (out.index.tz_convert("Europe/Berlin").hour * 4 + out.index.tz_convert("Europe/Berlin").minute // 15)
-    med = out.groupby(qod).transform("median")
-    return out.fillna(med), float(missing)
+    n_missing = int(out.isna().to_numpy().sum())
+    for weeks in range(1, 10):
+        out = out.fillna(qh.shift(96 * 7 * weeks))
+    after_weeks = int(out.isna().to_numpy().sum())
+    loc = out.index.tz_convert("Europe/Berlin")
+    qod = np.asarray(loc.hour * 4 + loc.minute // 15)
+    past_med = qh.groupby(qod).transform(lambda s: s.expanding().median().shift(1))
+    out = out.fillna(past_med)
+    after_median = int(out.isna().to_numpy().sum())
+    out = out.fillna(qh.groupby(qod).transform("bfill"))
+    if report is not None:
+        report.update(missing=n_missing, same_weekday_past=n_missing - after_weeks,
+                      past_median=after_weeks - after_median, first_later_value=after_median,
+                      left_missing=int(out.isna().to_numpy().sum()))
+    return out, n_missing / out.size
 
 
 def temperature_qh(index: pd.DatetimeIndex, feeders: list[int]) -> pd.Series:
