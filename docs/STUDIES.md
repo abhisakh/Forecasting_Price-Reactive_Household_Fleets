@@ -46,6 +46,10 @@ settings. Mac run 10 Dec: original curves remove 7 % of the herd cost; a library
 of representative fleets with its own assumed settings removes 59 % (method ceiling with the herd's true settings 68 %;
 predictability bound 78 %), 36–59 % with one family held out, and does no harm without a herd. Result: Step 10.
 
+Plausibility of the herd sizes against published German figures: Step 12 in the findings
+(small scenarios realistic within 1–3 years; 30 % = stress test, realistic now only for
+dynamic-tariff suppliers).
+
 ## Study E – stepwise improvements to the learning (ledger)
 `python scripts/study_e_improvements.py --step <name>` → `outputs/study_e/<name>_results.csv`.
 Each step changes ONE thing against the same baseline (Study D: joint virtual battery with the

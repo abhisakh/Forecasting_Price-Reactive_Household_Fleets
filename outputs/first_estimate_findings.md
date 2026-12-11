@@ -410,6 +410,44 @@ MAE kW per home (no herd, no model: 0.0426); % = share of the normal forecast's 
   sudden change, essentially no placebo harm); boosting as an optional add-on (+5 points on steady
   herds of the library's own families).
 
+## Step 12 – Are the herd sizes plausible? (published figures, checked 11 Dec 2026)
+Our scenarios, per 1,238 homes on the 26 FeederBW feeders: 80 steered batteries (6.5 % of
+homes; the feeders' own installed battery kW / 5 kW), 44 on average with seasonal headroom
+(3.6 %), and 371 steered devices (30 %), of which 148 are cars in the foreign herd (12 %).
+
+| Published figure (Germany) | Value | Source |
+|---|---|---|
+| Battery storage units in operation, end Sep 2026 | about 2.8 million, 99 % home storage, 33.7 GWh | Energy-Charts / Marktstammdatenregister via cleanthinking.de |
+| New home batteries Jan–Sep 2026 | about 303,000 | BSW-Solar via dpa |
+| Private houses (1KOMMA5° figure) | more than 16 million | 1KOMMA5° press release |
+| Battery-electric cars, 1 Jan 2026 | 2,034,260 (4.1 % of all cars) | KBA via electrive.net |
+| Smart meters (iMSys), 30 Jun 2026 | 3,172,579 of 54.1 million metering points (5.9 %) | Bundesnetzagentur |
+| Households with a dynamic tariff | about 1 in 15 (Tibber's head of Germany, May 2026) | pv-magazine |
+| Largest home VPP (1KOMMA5° Heartbeat) | 1 GW shiftable, doubled in one year (May 2026) | 1KOMMA5° |
+| Tibber smart-charging EV households analysed, H1 2026 | more than 10,000 | Tibber via pv-magazine |
+
+Reading (my calculation, rounded):
+- **Batteries:** 2.8 million home batteries on ~16 million houses is about 17 % of houses, or
+  ~7 % of all ~41 million households. Our "existing" scenario (6.5 % of homes, from the feeders'
+  own metadata) matches the national household share. If all of them switched to price mode it
+  would be an upper bound; the headroom scenario (3.6 % active on average) is closer to what
+  self-consumption leaves free.
+- **How many are steered today:** price steering needs a smart meter (5.9 % of metering points)
+  and a dynamic tariff or VPP (~1 in 15 households has a dynamic tariff; the largest home VPP
+  steers 1 GW, roughly 7 % of the home-battery power if one assumes ~5 kW per battery, an
+  estimate). So steered home batteries are a few percent of homes today; the 80-battery scenario
+  is a near-term (2027–28) level, not today's average.
+- **30 % of homes steered** is far above today's national average (a 2030s stress test), BUT a
+  supplier's portfolio is not the national average: a dynamic-tariff supplier's customers almost
+  all have smart meters and disproportionately own EVs, batteries and heat pumps. For such a
+  supplier a 30 % steered share is plausible much sooner. The scenario is a portfolio stress test.
+- **Cars:** 12 % of homes with a price-steered car (foreign herd) is above today's national level
+  (4.1 % of all cars are battery-electric) but in line with the EV-heavy portfolios of
+  dynamic-tariff suppliers.
+- **Conclusion:** the small scenarios (44–80 steered batteries per 1,238 homes) are realistic for an
+  ordinary supplier within 1–3 years; the 30 % scenarios are stress tests, realistic today only for
+  dynamic-tariff specialists. Results should be quoted with that label.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that
