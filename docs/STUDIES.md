@@ -60,33 +60,40 @@ Steps are not stacked; combining the useful ones is a separate, final step. MAE 
 | settings (idea 1) | several fleets per family covering different settings (21 curves): settings learned from meters | 0.0428 | 0.0718 / 79 % | **0.0511 / 68 %** | Mac, 11 Dec |
 | gating (idea 2) | hybrid B, but boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | **0.0427** (always boosted: 0.0442) | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 11 Dec |
 | daytype (idea 4) | separate counts for workdays and weekends/holidays; car counts grow with heating degrees (19 curves) | 0.0427 | 0.0721 / 79 % | 0.0539 / 58 % | Mac, 11 Dec |
-| kalman (idea 3) | exponential forgetting = Kalman filter with random-walk counts; tau 7 / 21 days, 112-day window | Mac run pending | Mac run pending | tau 21: 0.0542 (tau 7 worse) | workspace preview 11 Dec |
+| kalman (idea 3) | exponential forgetting = Kalman filter with random-walk counts; tau 7 / 21 days, 112-day window | tau 21: 0.0432; tau 7: 0.0554 | tau 21: 0.0718 / 79 %; tau 7: 0.0820 | tau 21: 0.0542 / 57 %; tau 7: 0.0664 | Mac, 11 Dec |
 | cost (idea 5) | train on reBAP-weighted error | – | – | – | later (needs reBAP for 2023–25) |
 
-Step "kalman" notes (workspace preview; GBM comparison and placebo follow on the Mac). Adaptation
-test: the foreign herd (30 % of homes) switches on suddenly on day 365 (jump) or grows from 0 to
-30 % between days 300 and 420 (ramp). MAE kW per home in windows after the change:
+Step "kalman" notes (Mac run). Adaptation test: the foreign herd (30 % of homes) switches on
+suddenly on day 365 (jump) or grows from 0 to 30 % between days 300 and 420 (ramp). MAE kW per
+home over the whole period and in fixed windows after the change (`kalman_details.csv`):
 
-| Jump on day 365 | whole period | days 0–7 | days 15–25 | days 35–55 | settled (120–240) |
+| Jump on day 365 | whole period | days 0–6 | days 7–20 | days 21–59 | settled (120–240) |
 |---|---|---|---|---|---|
-| normal forecast | 0.0580 | 0.0639 | 0.0679 | 0.0792 | 0.0737 |
-| baseline (flat 56-day window) | **0.0491** | **0.0630** | 0.0622 | 0.0644 | 0.0582 |
-| forgetting tau 7 d | 0.0618 | 0.0944 | 0.0632 | 0.0657 | 0.0660 |
-| forgetting tau 21 d | 0.0495 | 0.0716 | **0.0580** | **0.0606** | **0.0565** |
+| normal forecast (no prices) | 0.0580 | 0.0662 | 0.0708 | 0.0746 | 0.0737 |
+| **baseline: joint VB (flat 56-day window)** | **0.0491** | **0.0652** | 0.0657 | 0.0623 | 0.0582 |
+| forgetting tau 7 d | 0.0618 | 0.1010 | 0.0702 | 0.0653 | 0.0660 |
+| forgetting tau 21 d | 0.0495 | 0.0754 | **0.0650** | **0.0584** | **0.0565** |
+| generic ML: normal + GBM on raw price features | 0.0574 | 0.0773 | 0.0726 | 0.0720 | 0.0699 |
 
-| Ramp days 300–420 | whole period | during ramp | days 420–480 | settled |
-|---|---|---|---|---|
-| normal forecast | 0.0575 | 0.0539 | 0.0687 | 0.0737 |
-| baseline | **0.0485** | 0.0488 | **0.0554** | 0.0582 |
-| forgetting tau 21 d | 0.0490 | 0.0488 | 0.0573 | **0.0565** |
+| Ramp days 300–420 (windows from day 300) | whole period | days 0–6 | days 7–20 | days 21–59 | settled |
+|---|---|---|---|---|---|
+| normal forecast | 0.0575 | 0.0357 | 0.0380 | 0.0450 | 0.0697 |
+| **baseline** | **0.0485** | **0.0357** | **0.0379** | 0.0427 | **0.0555** |
+| forgetting tau 7 d | 0.0614 | 0.0512 | 0.0607 | 0.0577 | 0.0669 |
+| forgetting tau 21 d | 0.0490 | 0.0391 | 0.0383 | **0.0419** | 0.0559 |
+| generic ML (GBM) | 0.0566 | 0.0416 | 0.0421 | 0.0452 | 0.0702 |
 
-- **No net gain.** tau 21 is better 2–8 weeks after a jump and in the settled period, but worse in
-  the first week (it over-reacts to the first few herd days) and slightly worse with a constant
-  herd (0.0542 vs 0.0536); over the whole period it ties or loses. tau 7 is too nervous everywhere,
-  even before any change.
-- **The baseline already adapts quickly:** after a sudden jump it gains nothing in the first week
-  (no herd data yet: day D only sees meters up to D−2), but by days 15–25 it has most of its
-  advantage over the normal forecast (0.0622 vs 0.0679), and it follows a gradual ramp without lag.
+- **Forgetting brings no net gain.** tau 21 is better 1–8 weeks after a jump, but worse in the
+  first week (it over-reacts to the first herd days), slightly harmful without a herd (placebo
+  0.0432 vs 0.0427) and over the whole period ties or loses everywhere. tau 7 is too nervous
+  everywhere (placebo 0.0554).
+- **The virtual battery adapts far faster than generic ML.** After a sudden jump, relative to the
+  normal forecast: virtual battery −2 % in week 1 (no herd data yet: day D only sees meters up to
+  D−2), −7 % in weeks 2–3, −16 % in weeks 4–8, −21 % settled. Gradient boosting: +17 % (worse) in
+  week 1, +3 % in weeks 2–3, −3 % in weeks 4–8, −5 % settled. With a gradual ramp the virtual
+  battery follows without lag, while gradient boosting ends up no better than the normal forecast
+  (settled 0.0702 vs 0.0697). Reason: the curves carry the behaviour; only a few counts have to be
+  learned, which a few weeks of meters can pin down. Generic ML has to learn the behaviour itself.
 - Measured as MAE in fixed windows; a "days to recover" measure was dropped because it compares
   each model with its own settled level, which makes a model that settles lower look slower.
 
