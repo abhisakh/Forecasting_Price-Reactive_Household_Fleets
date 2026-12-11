@@ -28,10 +28,13 @@ from . import realstudy as rs
 GATE_KW_PER_HOME = 0.01  # herd signal needed before boosting is allowed (about 1/4 of the baseline MAE)
 
 
-def herd_signal(y: pd.Series, data, curves_kw: np.ndarray, homes: int, lag: int = 2, window: int = 28):
+def herd_signal(y: pd.Series, data, curves_kw: np.ndarray, homes: int, lag: int = 2, window: int = 28,
+                W: pd.DataFrame | None = None):
     """Per day: mean |fitted herd| (kW per home) in the training window of the joint virtual battery.
-    Uses the same daily refits as rs.joint_forecast (weights known on day D from data up to D-2)."""
-    _, W = rs.joint_forecast(y, data, curves_kw / 1000.0, nonneg=True)
+    Uses the same daily refits as rs.joint_forecast (weights known on day D from data up to D-2);
+    pass W (the weights from that fit) to avoid fitting twice."""
+    if W is None:
+        _, W = rs.joint_forecast(y, data, curves_kw / 1000.0, nonneg=True)
     day = _day_codes(y.index)
     herd = np.zeros(len(y))
     sig = np.full(day.max() + 1, np.nan)
@@ -49,10 +52,10 @@ def herd_signal(y: pd.Series, data, curves_kw: np.ndarray, homes: int, lag: int 
 def gated_hybrid(y: pd.Series, data, curves_kw: np.ndarray, homes: int, threshold: float = GATE_KW_PER_HOME):
     """Joint VB; on days where the herd signal exceeds `threshold`, add the GBM correction."""
     from .models import gbm_features
-    jl, _ = rs.joint_forecast(y, data, curves_kw / 1000.0, nonneg=True)
+    jl, W = rs.joint_forecast(y, data, curves_kw / 1000.0, nonneg=True)
     gf = gbm_features(data.price, data.pv_fc)
     boosted = rs.boost_residual(y, jl, np.column_stack([curves_kw / 1000.0, jl.fillna(0).to_numpy(), gf]))
-    sig = herd_signal(y, data, curves_kw, homes)
+    sig = herd_signal(y, data, curves_kw, homes, W=W)
     on = np.nan_to_num(sig, nan=0.0)[_day_codes(y.index)] > threshold
     return pd.Series(np.where(on, boosted, jl), index=y.index), float(on.mean())
 

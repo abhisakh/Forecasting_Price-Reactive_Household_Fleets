@@ -13,6 +13,9 @@ independent and their effects can be compared later (ledger in docs/STUDIES.md):
                     from 0 to 30 % between day 300 and day 420). Reported: MAE, and MAE in time
                     windows after the change (days 0-6, 7-20, 21-59, settled 120-240);
                     gradient boosting (weekly refit, 56 days) is the generic ML comparison.
+  --step combined   the steps that helped, together: settings library (21 curves) + gated boosting.
+                    Compared with the baseline, each step alone, and always-boosted; also on the
+                    sudden-jump herd (foreign_jump) to check adaptation is kept.
   --step daytype    separate counts for workdays and weekends/holidays, car counts that grow when
                     cold. Extra test "foreign_daytype_herd": the foreign herd, but its cars plug in
                     on 50 % of weekend nights instead of 70 % and need up to 40 % more energy in
@@ -63,6 +66,9 @@ def main() -> None:
     if step == "settings":
         lib_new = imp.build_settings_library(data.price, data.pv_fc)
         print(f"settings library: {lib_new.shape[1]} curves")
+    if step == "combined":
+        lib_new = imp.build_settings_library(data.price, data.pv_fc)
+        herds["foreign_jump"] = herds["foreign_herd"] * imp.ramp(herds["foreign_herd"].index, 365, 365)
     if step == "kalman":
         full = herds["foreign_herd"]
         herds["foreign_jump"] = full * imp.ramp(full.index, 365, 365)
@@ -89,6 +95,16 @@ def main() -> None:
                 y, jl, np.column_stack([lib.to_numpy() / 1000, jl.fillna(0).to_numpy(), gf]))
             f["step gating: hybrid B, boosted only with a herd"], share_on = imp.gated_hybrid(y, data, lib.to_numpy(), data.homes)
             extra[name] = {"share of days boosted": share_on}
+        elif step == "combined":
+            gf = gbm_features(data.price, data.pv_fc)
+            f["baseline: hybrid B (always boosted)"] = rs.boost_residual(
+                y, jl, np.column_stack([lib.to_numpy() / 1000, jl.fillna(0).to_numpy(), gf]))
+            f["step gating alone (fleet library)"], _ = imp.gated_hybrid(y, data, lib.to_numpy(), data.homes)
+            js, _ = rs.joint_forecast(y, data, lib_new.to_numpy() / 1000, nonneg=True)
+            f["step settings alone: joint VB, settings library"] = js
+            f["combined: settings library + gated boosting"], share_on = imp.gated_hybrid(
+                y, data, lib_new.to_numpy(), data.homes)
+            extra[name] = {"combined: share of days boosted": round(share_on, 3)}
         elif step == "kalman":
             for tau in (7, 21):
                 f[f"step kalman: joint VB, forgetting tau {tau} d"], _ = imp.joint_forecast_forgetting(
