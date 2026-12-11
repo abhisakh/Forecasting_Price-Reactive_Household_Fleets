@@ -1,0 +1,4 @@
+,normal forecast only (no prices),"baseline: joint VB, fleet library",baseline: hybrid B (always boosted),"step gating: hybrid B, boosted only with a herd",oracle (herd known),normal forecast only (no prices) | herd cost removed %,"baseline: joint VB, fleet library | herd cost removed %",baseline: hybrid B (always boosted) | herd cost removed %,"step gating: hybrid B, boosted only with a herd | herd cost removed %",oracle (herd known) | herd cost removed %
+placebo,0.0426,0.0427,0.0442,0.0427,0.0426,,,,,
+own_herd,0.1835,0.0719,0.0648,0.0648,0.0426,0.0000,79.1862,84.1924,84.1924,100.0000
+foreign_herd,0.0695,0.0536,0.0530,0.0530,0.0426,0.0000,58.8632,61.2632,61.2632,100.0000

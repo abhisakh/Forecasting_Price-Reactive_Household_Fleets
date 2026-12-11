@@ -41,6 +41,7 @@ updating, uncertainty bands.
 |---|---|---|
 | `scripts/study_a_battery.py` | **Study A:** meter total = batteries' grid effect only; all forecasters incl. hybrids (with scikit-learn); held-out test | `outputs/study_a/` |
 | `scripts/study_b_household.py` | **Study B:** household load − rooftop PV + batteries + noise | `outputs/study_b/` |
+| `scripts/study_e_improvements.py` | **Study E:** one improvement at a time vs the Study D baseline (`--step settings`, `--step gating`) | `outputs/study_e/` |
 | `scripts/study_d_foreign_herd.py` | **Study D:** herd from foreign control logic, original curves | `outputs/study_d/` |
 | `scripts/study_d_library.py` | **Study D:** extended library, held-out families, placebo | `outputs/study_d/library_*` |
 | `scripts/study_c_real_feeders.py` | **Study C:** real FeederBW feeders + simulated price-steered layer | `outputs/study_c/` |
@@ -70,6 +71,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `experiment.py` | Forecast baselines: blind, 28-day average, same time 2 days earlier (`lag2`, realistic), same time yesterday (`lag1`, optimistic), oracle |
 | `strategies.py` | Mixed fleet: cheapest-N, threshold, staggered VPP, solar self-consumption on shared battery physics; representative "virtual battery" responses |
 | `evaluation.py` | Shared study machinery: load data and simulated fleet, run all forecasters, score, held-out test, save to `outputs/<study>/` |
+| `improvements.py` | Study E candidates: gated boosting, settings library (several fleets per family) |
 | `foreign.py` | Study D herd: evcc battery limits, EMHASS-style optimiser, evcc car plans, random settings; `causal=True` for forecast curves |
 | `library.py` | Extended behaviour library: default devices, settings grid, or representative fleets with the library's own assumed settings |
 | `realstudy.py` | Study C: gap-filled real total, price layer, the supplier's normal forecast learned from meters, joint models (normal regression + virtual-battery curves or price features), boosting on their residual |

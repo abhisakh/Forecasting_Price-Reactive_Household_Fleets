@@ -1,0 +1,4 @@
+,normal forecast only (no prices),"baseline: joint VB, fleet library","step settings: joint VB, settings library",oracle (herd known),normal forecast only (no prices) | herd cost removed %,"baseline: joint VB, fleet library | herd cost removed %","step settings: joint VB, settings library | herd cost removed %",oracle (herd known) | herd cost removed %
+placebo,0.0426,0.0427,0.0428,0.0426,,,,
+own_herd,0.1835,0.0719,0.0718,0.0426,0.0000,79.1862,79.2585,100.0000
+foreign_herd,0.0695,0.0536,0.0511,0.0426,0.0000,58.8632,68.3147,100.0000

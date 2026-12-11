@@ -201,3 +201,16 @@ def test_behaviour_library_has_no_lookahead():
         full = build(market["da"], pv)
         part = build(market["da"][idx < cut], pv[idx < cut])
         assert np.allclose(full[idx < cut].to_numpy(), part.to_numpy(), atol=1e-9)
+
+
+def test_settings_library_has_no_lookahead():
+    """Study E settings library: curves before a cut do not change when later prices are removed."""
+    from fleetcast.improvements import build_settings_library
+    market = synthetic_market(days=16)
+    idx = market.index
+    pv = pd.Series(0.0, index=idx)
+    local_day = idx.tz_convert("Europe/Berlin").normalize()
+    cut = idx[local_day == local_day.unique()[10]][0]
+    full = build_settings_library(market["da"], pv, n_per_fleet=4)
+    part = build_settings_library(market["da"][idx < cut], pv[idx < cut], n_per_fleet=4)
+    assert np.allclose(full[idx < cut].to_numpy(), part.to_numpy(), atol=1e-9)

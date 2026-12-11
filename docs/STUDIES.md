@@ -46,6 +46,29 @@ settings. Mac run 10 Dec: original curves remove 7 % of the herd cost; a library
 of representative fleets with its own assumed settings removes 59 % (method ceiling with the herd's true settings 68 %;
 predictability bound 78 %), 36–59 % with one family held out, and does no harm without a herd. Result: Step 10.
 
+## Study E – stepwise improvements to the learning (ledger)
+`python scripts/study_e_improvements.py --step <name>` → `outputs/study_e/<name>_results.csv`.
+Each step changes ONE thing against the same baseline (Study D: joint virtual battery with the
+fleet library, 8 curves, the library's own guessed settings) on the same real feeders and herds.
+Steps are not stacked; combining the useful ones is a separate, final step. MAE kW per home
+(no herd, no model: 0.0426); % = share of the normal forecast's herd cost removed.
+
+| Step | Idea | Placebo (no herd) | Own herd (30 %) | Foreign herd (30 %) | Status |
+|---|---|---|---|---|---|
+| baseline | Study D fleet library, joint VB | 0.0427 | 0.0719 / 79 % | 0.0536 / 59 % | Mac, 10 Dec |
+| baseline | same + gradient boosting (hybrid B) | 0.0442 | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 10 Dec |
+| settings (idea 1) | several fleets per family covering different settings (21 curves): settings learned from meters | 0.0428 | 0.0718 / 79 % | **0.0511 / 68 %** | workspace preview 11 Dec; Mac run pending |
+| gating (idea 2) | boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | – | – | – | needs scikit-learn: Mac run pending |
+| daytype (idea 4) | weights per day type / temperature for car families | – | – | – | planned |
+| kalman (idea 3) | weights carried over and updated daily (state space) | – | – | – | planned, with the adaptation-speed test |
+| cost (idea 5) | train on reBAP-weighted error | – | – | – | later (needs reBAP for 2023–25) |
+
+Step "settings" notes: reaches the method ceiling measured in Study D with the herd's TRUE
+settings (68 %) while only using setting bands that are wider than the herd's; learned bands are
+sensible (battery limits mostly 50–110 EUR/MWh, true 40–110; car limits mostly 60–90, true
+50–100). Placebo: 38 devices learned, mostly the fixed "continuous car" clock pattern
+(plausibly real EVs), error +0.0002. No effect on the own herd (it has none of these families).
+
 Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half
 way through, uncertainty bands.
 
