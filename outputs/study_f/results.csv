@@ -1,0 +1,16 @@
+herd,forecast,steered_devices,mae_kw_per_home,eur_hist_rebap,eur_exposure,eur_100k_herd,eur_hist_rebap | saving per home,eur_hist_rebap | saving per steered device,eur_100k_herd | saving per home,eur_100k_herd | saving per steered device,eur_exposure | saving per home,eur_exposure | saving per steered device
+own80,normal forecast only (no prices),80,0.0632,-0.5986,27.2942,1.4611,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000
+own80,"joint VB, fleet library",80,0.0484,0.1316,20.7597,0.4707,-0.7302,-11.2997,0.9903,15.3255,6.5345,101.1209
+own80,"joint VB, settings library (recommended)",80,0.0485,0.1257,20.8265,0.4518,-0.7243,-11.2081,1.0093,15.6183,6.4677,100.0871
+own80,settings library + gated boosting,80,0.0518,-0.9667,22.5194,-0.7851,0.3681,5.6960,2.2462,34.7593,4.7748,73.8903
+own80,oracle (herd known),80,0.0459,0.3706,19.5322,0.5265,-0.9692,-14.9985,0.9346,14.4626,7.7620,120.1162
+own371,normal forecast only (no prices),371,0.1807,-4.1422,79.7040,5.0219,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000
+own371,"joint VB, fleet library",371,0.0718,-0.6550,31.4276,0.3289,-3.4873,-11.6368,4.6930,15.6601,48.2764,161.0947
+own371,"joint VB, settings library (recommended)",371,0.0718,-0.6686,31.4702,0.2910,-3.4737,-11.5914,4.7310,15.7869,48.2338,160.9527
+own371,settings library + gated boosting,371,0.0674,-1.5809,29.9840,-1.0944,-2.5613,-8.5469,6.1164,20.4099,49.7200,165.9119
+own371,oracle (herd known),371,0.0459,0.3706,19.5322,0.5212,-4.5128,-15.0590,4.5007,15.0186,60.1718,200.7888
+foreign371,normal forecast only (no prices),371,0.0782,0.2604,30.7894,1.3820,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000
+foreign371,"joint VB, fleet library",371,0.0590,0.0123,23.8648,0.4239,0.2481,0.8279,0.9581,3.1971,6.9246,23.1070
+foreign371,"joint VB, settings library (recommended)",371,0.0545,0.6418,22.1560,0.8907,-0.3814,-1.2727,0.4913,1.6393,8.6334,28.8089
+foreign371,settings library + gated boosting,371,0.0561,-0.2635,23.2452,-0.1538,0.5239,1.7482,1.5358,5.1248,7.5442,25.1743
+foreign371,oracle (herd known),371,0.0459,0.3706,19.5322,0.3989,-0.1102,-0.3678,0.9831,3.2805,11.2571,37.5643

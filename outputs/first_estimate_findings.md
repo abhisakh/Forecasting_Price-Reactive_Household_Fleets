@@ -448,6 +448,37 @@ Reading (my calculation, rounded):
   ordinary supplier within 1–3 years; the 30 % scenarios are stress tests, realistic today only for
   dynamic-tariff specialists. Results should be quoted with that label.
 
+## Step 13 – Study F: the improvement in euros at the real 2025–26 reBAP (`study_f_euros.py`, workspace preview 11 Dec 2026)
+Real FeederBW load shifted by 104 weeks onto Oct 2025 – Oct 2026 (weekdays aligned; 38,020
+quarter-hours with reBAP); herd simulated on the REAL 15-minute day-ahead prices of those days;
+errors settled at the REAL reBAP. reBAP is one price for all of Germany (every balancing group,
+any region, settles at the same value per quarter-hour), so settling a Baden-Württemberg load at
+it is legitimate. What is synthetic is the TIMING of the household base-load errors relative to
+reBAP (the load is from 2023–25); the herd's errors are driven by the real 2025–26 prices and so
+line up with reBAP as they would in reality. The savings (normal forecast minus model) come almost
+entirely from the herd part. Gated boosting follows on the Mac.
+
+EUR per steered device per year, saving of the recommended model (settings library) vs the normal
+forecast; in brackets the oracle (herd known exactly):
+
+| Herd (per 1,238 homes) | MAE normal → model (oracle), kW/home, as printed | exposure saving | saving if 100k national herd | saving at historical reBAP |
+|---|---|---|---|---|
+| own80 (near-term level) | 0.06 → 0.05 (0.05) | **100 €** (120) | **16 €** (14) | −11 € (−15) |
+| own371 (stress test) | 0.18 → 0.07 (0.05) | **161 €** (201) | **16 €** (15) | −12 € (−15) |
+| foreign371 (stress test, evcc/EMHASS rules) | 0.08 → 0.05 (0.05) | **29 €** (38) | 2 € (3) | −1 € (0) |
+
+- **Exposure** (sum of |error| × |reBAP − DA|) is the money at stake regardless of sign: the model
+  cuts it by ~100 € per steered battery per year in the near-term scenario, about 83 % of what a
+  perfect herd forecast would (120 €).
+- **Signed euros at historical reBAP are negative for every better forecast, the oracle included.**
+  A price-following herd that the supplier does NOT plan for leaves the portfolio off in the
+  direction that helps the grid at today's reBAP, so ignorance earns a little (Step 1). That
+  windfall disappears once the herd is large enough to move reBAP: with a national herd of
+  100,000 devices, half unplanned, the better forecast saves ~16 € per device per year (Step 2's
+  break-even logic). The business case therefore rests on the herd's growth, as argued before.
+- **Foreign herd:** the euro gain is much smaller (29 € exposure per device), mainly because its
+  cars only add load at night when spreads are moderate; the ranking matches the MAE results.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that
