@@ -57,11 +57,17 @@ Steps are not stacked; combining the useful ones is a separate, final step. MAE 
 |---|---|---|---|---|---|
 | baseline | Study D fleet library, joint VB | 0.0427 | 0.0719 / 79 % | 0.0536 / 59 % | Mac, 10 Dec |
 | baseline | same + gradient boosting (hybrid B) | 0.0442 | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 10 Dec |
-| settings (idea 1) | several fleets per family covering different settings (21 curves): settings learned from meters | 0.0428 | 0.0718 / 79 % | **0.0511 / 68 %** | workspace preview 11 Dec; Mac run pending |
-| gating (idea 2) | boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | – | – | – | needs scikit-learn: Mac run pending |
+| settings (idea 1) | several fleets per family covering different settings (21 curves): settings learned from meters | 0.0428 | 0.0718 / 79 % | **0.0511 / 68 %** | Mac, 11 Dec |
+| gating (idea 2) | hybrid B, but boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | **0.0427** (always boosted: 0.0442) | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 11 Dec |
 | daytype (idea 4) | weights per day type / temperature for car families | – | – | – | planned |
 | kalman (idea 3) | weights carried over and updated daily (state space) | – | – | – | planned, with the adaptation-speed test |
 | cost (idea 5) | train on reBAP-weighted error | – | – | – | later (needs reBAP for 2023–25) |
+
+Step "gating" notes: removes the placebo harm of boosting completely (0.0442 → 0.0427, the
+plain VB level) and keeps every gain where there is a herd (identical to always-boosted). The
+gate opens on 14 % of placebo days (with a negligible correction) and on 96 % of herd days (the
+rest is the warm-up). Gating is a safety switch, not an accuracy gain: it makes hybrid B safe to
+deploy before a herd exists.
 
 Step "settings" notes: reaches the method ceiling measured in Study D with the herd's TRUE
 settings (68 %) while only using setting bands that are wider than the herd's; learned bands are
