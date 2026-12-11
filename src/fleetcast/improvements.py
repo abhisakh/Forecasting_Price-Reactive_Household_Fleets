@@ -7,6 +7,9 @@ one at a time, so the effect of each can be read off separately.
 step "gating"    boosting on the virtual battery's remainder only when the virtual battery sees a
                  herd (its fitted herd signal in the training window above a threshold); otherwise
                  the plain joint virtual battery. Targets the placebo harm of boosting.
+step "daytype"   every library curve split into a workday and a weekend/holiday copy (separate
+                 counts), plus for the car families a copy scaled by heating degrees (more energy
+                 when cold). Lets the learned mix differ by day type and season.
 step "settings"  instead of one representative fleet per family with guessed settings, several
                  fleets per family covering different setting ranges; the non-negative weights then
                  pick the mix, i.e. the settings are learned from the meters.
@@ -79,3 +82,19 @@ def build_settings_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_fleet: i
             tag = "_".join(f"{k}{int(r[0]) if isinstance(r, tuple) else r}" for k, r in v.items())
             cols[f"{fam}__{tag}"] = simulate_foreign(price, house_kw, cfg, causal=True)[fam].to_numpy() * 1000 / n_per_fleet
     return cols
+
+
+def build_daytype_library(lib: pd.DataFrame, temp: pd.Series) -> pd.DataFrame:
+    """Step "daytype": each curve x workday, each curve x weekend/holiday, car curves x heating
+    degrees (clip(16 - T, 0) / 10). All columns keep non-negative counts."""
+    from . import realdata as rd
+    weekend = (rd.day_type(lib.index).to_numpy() > 0)
+    hdd = np.clip(16.0 - temp.reindex(lib.index).to_numpy(), 0, None) / 10.0
+    out = {}
+    for c in lib.columns:
+        v = lib[c].to_numpy()
+        out[f"{c}|workday"] = v * ~weekend
+        out[f"{c}|weekend"] = v * weekend
+        if c.startswith("ev_"):
+            out[f"{c}|cold"] = v * hdd
+    return pd.DataFrame(out, index=lib.index)

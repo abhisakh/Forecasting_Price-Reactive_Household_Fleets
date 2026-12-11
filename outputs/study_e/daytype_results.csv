@@ -1,0 +1,5 @@
+,normal forecast only (no prices),"baseline: joint VB, fleet library","step daytype: joint VB, daytype library",oracle (herd known),normal forecast only (no prices) | herd cost removed %,"baseline: joint VB, fleet library | herd cost removed %","step daytype: joint VB, daytype library | herd cost removed %",oracle (herd known) | herd cost removed %
+placebo,0.0426,0.0427,0.0427,0.0426,,,,
+own_herd,0.1835,0.0719,0.0721,0.0426,0.0000,79.1862,79.0406,100.0000
+foreign_herd,0.0695,0.0536,0.0539,0.0426,0.0000,58.8632,57.9504,100.0000
+foreign_daytype_herd,0.0690,0.0550,0.0552,0.0426,0.0000,52.8420,52.2418,100.0000

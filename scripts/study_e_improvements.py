@@ -7,6 +7,11 @@ independent and their effects can be compared later (ledger in docs/STUDIES.md):
              guessed settings) and the same + gradient boosting (hybrid B)
   --step gating     boosting only on days where the virtual battery sees a herd
   --step settings   several fleets per family covering different settings: settings are learned
+  --step daytype    separate counts for workdays and weekends/holidays, car counts that grow when
+                    cold. Extra test "foreign_daytype_herd": the foreign herd, but its cars plug in
+                    on 50 % of weekend nights instead of 70 % and need up to 40 % more energy in
+                    winter. That herd is CONSTRUCTED to contain the effect; its result shows whether
+                    the step can learn it, not whether the effect is real.
 
 Tests (real FeederBW feeders, Apr 2023 - Mar 2025): placebo (no herd), own_herd (Study C herd,
 30 % of homes), foreign_herd (Study D herd, 30 % of homes, evcc/EMHASS rules, random settings).
@@ -52,6 +57,12 @@ def main() -> None:
     if step == "settings":
         lib_new = imp.build_settings_library(data.price, data.pv_fc)
         print(f"settings library: {lib_new.shape[1]} curves")
+    if step == "daytype":
+        lib_new = imp.build_daytype_library(lib, data.temp)
+        print(f"daytype library: {lib_new.shape[1]} curves")
+        from fleetcast.foreign import HERD_RANGES
+        r = dict(HERD_RANGES, plug_prob_weekend=0.5, winter_extra=0.4)
+        herds["foreign_daytype_herd"] = simulate_foreign(data.price, home_kw, ForeignConfig(n_devices=n, ranges=r))["total"]
 
     rows, extra = {}, {}
     for name, herd in herds.items():
@@ -67,9 +78,9 @@ def main() -> None:
                 y, jl, np.column_stack([lib.to_numpy() / 1000, jl.fillna(0).to_numpy(), gf]))
             f["step gating: hybrid B, boosted only with a herd"], share_on = imp.gated_hybrid(y, data, lib.to_numpy(), data.homes)
             extra[name] = {"share of days boosted": share_on}
-        elif step == "settings":
+        elif step in ("settings", "daytype"):
             js, Ws = rs.joint_forecast(y, data, lib_new.to_numpy() / 1000, nonneg=True)
-            f["step settings: joint VB, settings library"] = js
+            f[f"step {step}: joint VB, {step} library"] = js
             Ws.columns = lib_new.columns
             extra[name] = Ws.iloc[rs.WARMUP_DAYS:].mean().round(1).to_dict()
         else:

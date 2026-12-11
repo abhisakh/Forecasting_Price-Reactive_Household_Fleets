@@ -59,9 +59,18 @@ Steps are not stacked; combining the useful ones is a separate, final step. MAE 
 | baseline | same + gradient boosting (hybrid B) | 0.0442 | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 10 Dec |
 | settings (idea 1) | several fleets per family covering different settings (21 curves): settings learned from meters | 0.0428 | 0.0718 / 79 % | **0.0511 / 68 %** | Mac, 11 Dec |
 | gating (idea 2) | hybrid B, but boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | **0.0427** (always boosted: 0.0442) | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 11 Dec |
-| daytype (idea 4) | weights per day type / temperature for car families | – | – | – | planned |
+| daytype (idea 4) | separate counts for workdays and weekends/holidays; car counts grow with heating degrees (19 curves) | Mac run pending | 0.0721 / 79 % | 0.0539 / 58 % | workspace preview 11 Dec |
 | kalman (idea 3) | weights carried over and updated daily (state space) | – | – | – | planned, with the adaptation-speed test |
 | cost (idea 5) | train on reBAP-weighted error | – | – | – | later (needs reBAP for 2023–25) |
+
+Step "daytype" notes: no gain, slight loss (0.0536 → 0.0539 foreign, 0.0719 → 0.0721 own).
+Even on a herd CONSTRUCTED to have the effect (cars plug in on 50 % instead of 70 % of weekend
+nights and need up to 40 % more energy in winter; `foreign_daytype_herd`), the step does not help:
+0.0550 baseline vs 0.0552. Reason: the joint model already contains the supplier's calendar terms
+(quarter-hour × day type) and heating-degree terms, fitted together with the curves, so the
+weekend and winter level of the herd is already absorbed there; the extra columns only add
+estimation noise. Consequence: not worth combining. (The ordinary herds have no day dependence,
+so there it could only show harm, which it does slightly.)
 
 Step "gating" notes: removes the placebo harm of boosting completely (0.0442 → 0.0427, the
 plain VB level) and keeps every gain where there is a herd (identical to always-boosted). The
