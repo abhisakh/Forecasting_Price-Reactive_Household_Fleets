@@ -61,7 +61,32 @@ Steps are not stacked; combining the useful ones is a separate, final step. MAE 
 | gating (idea 2) | hybrid B, but boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | **0.0427** (always boosted: 0.0442) | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 11 Dec |
 | daytype (idea 4) | separate counts for workdays and weekends/holidays; car counts grow with heating degrees (19 curves) | 0.0427 | 0.0721 / 79 % | 0.0539 / 58 % | Mac, 11 Dec |
 | kalman (idea 3) | exponential forgetting = Kalman filter with random-walk counts; tau 7 / 21 days, 112-day window | tau 21: 0.0432; tau 7: 0.0554 | tau 21: 0.0718 / 79 %; tau 7: 0.0820 | tau 21: 0.0542 / 57 %; tau 7: 0.0664 | Mac, 11 Dec |
+| **combined** | settings library (21 curves) + gated boosting | 0.0432 (gate open 80 % of days) | **0.0647 / 84 %** | **0.0509 / 69 %** | Mac, 11 Dec |
 | cost (idea 5) | train on reBAP-weighted error | – | – | – | later (needs reBAP for 2023–25) |
+
+Combined step notes (`combined_results.csv`; also on the sudden-jump herd):
+
+| | placebo | own herd | foreign herd | jump |
+|---|---|---|---|---|
+| baseline: joint VB, fleet library | 0.0427 | 79 % | 59 % | 58 % |
+| baseline: hybrid B, always boosted | 0.0442 | 84 % | 61 % | 56 % |
+| gating alone | 0.0427 | 84 % | 61 % | 55 % |
+| settings alone | 0.0428 | 79 % | 68 % | **67 %** |
+| combined (settings + gating) | 0.0432 | **84 %** | **69 %** | 65 % |
+
+- **The gains only partly add up.** Combined is best on the own and the foreign herd, but settings
+  alone is better after a sudden jump (67 vs 65 %) and has less placebo harm (0.0428 vs 0.0432).
+- **Why:** the gate's threshold (0.01 kW per home) was set with the 8-curve library. With 21 curves
+  the virtual battery attributes more load to "herd" even on real streets without one (mostly the
+  price-independent "continuous car" clock pattern), so the gate opens on 80 % of placebo days
+  instead of 14 %, and boosting's small harm returns.
+- **A fix would be** to gate on the price-dependent curves only (the continuous car plan does not
+  react to prices at all), but choosing that after seeing this placebo would tune the gate on the
+  test itself. If tried, it must be checked on a fresh placebo (e.g. feeders 1–40 or 81–120).
+- **Choice for the final model:** settings library alone is the simplest and most robust (no ML
+  stage, best after a jump, no placebo harm); combined adds about 5 points on herds that resemble
+  the library's own families. Recommendation: settings library as the main model, boosting as an
+  optional add-on.
 
 Step "kalman" notes (Mac run). Adaptation test: the foreign herd (30 % of homes) switches on
 suddenly on day 365 (jump) or grows from 0 to 30 % between days 300 and 420 (ramp). MAE kW per
