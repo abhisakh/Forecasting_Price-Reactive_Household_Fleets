@@ -36,7 +36,6 @@ def herd_signal(y: pd.Series, data, curves_kw: np.ndarray, homes: int, lag: int 
     if W is None:
         _, W = rs.joint_forecast(y, data, curves_kw / 1000.0, nonneg=True)
     day = _day_codes(y.index)
-    herd = np.zeros(len(y))
     sig = np.full(day.max() + 1, np.nan)
     A = curves_kw / 1000.0
     for d in range(day.max() + 1):

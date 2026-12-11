@@ -119,9 +119,9 @@ def _cars(kind: str, price: np.ndarray, t_local: pd.DatetimeIndex, rng, n, R, ca
         rd = np.random.default_rng([base, d, 2])
         # optional day dependence (defaults: none): fewer plug-ins on Sat/Sun, more energy in winter
         first = today[0] if len(today) else 0
-        weekend = t_local[first].dayofweek >= 5 if len(today) else False
+        weekend = t_local[first].day_of_week >= 5 if len(today) else False
         p_plug = R.get("plug_prob_weekend", R["plug_prob"]) if weekend else R["plug_prob"]
-        doy = t_local[first].dayofyear if len(today) else 1
+        doy = t_local[first].day_of_year if len(today) else 1
         winter = 1.0 + R.get("winter_extra", 0.0) * np.cos(2 * np.pi * (doy - 15) / 365.25)
         plugged = rd.random(n) <= p_plug  # plugged in and something needed tonight
         need_all = np.minimum(rd.lognormal(np.log(R["need_kwh"] * winter), 0.6, n), 40) / 0.9  # from the grid, incl. losses

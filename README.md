@@ -33,8 +33,14 @@ curves remove only 7 % of the herd cost (the home advantage was real); an extend
 representative fleets per software family, with its own assumed settings, removes 59 % (61 % with boosting; method
 ceiling with the herd's true settings 68 %, predictability bound 78 %), does no harm without a
 herd, and loses 0–23 points when one family is unknown.
-Next: learning curve (how many weeks of data), fleet change half way, Kalman-style weight
-updating, uncertainty bands.
+**Study E** (one improvement at a time, ledger in `docs/STUDIES.md`, Step 11 in the findings):
+learning the settings from the meters lifts the foreign herd from 59 % to 68 % (the method
+ceiling); gating removes boosting's harm without a herd; day-dependent counts and Kalman-style
+forgetting bring nothing; after a sudden herd the virtual battery adapts within 2–3 weeks while
+generic gradient boosting barely helps even after months. Recommended model: settings library,
+boosting optional.
+Next: plausibility check of herd sizes against published fleet numbers, decision on Bayesian /
+reinforcement-learning extensions, uncertainty bands, dashboard.
 
 ## Scripts (run from the project folder)
 | Script | What it does | Output |

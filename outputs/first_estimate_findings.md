@@ -371,6 +371,45 @@ cost (0.0695 − 0.0426):
 - Caveat: the "foreign" herd is still a simulation written by us, from documented rules; it is
   foreign to the model, not to the author.
 
+## Step 11 – Study E: which improvement to the learning helps? (`study_e_improvements.py`, Mac runs 11 Dec 2026)
+Each step changes ONE thing against the same baseline (Study D: joint virtual battery with the
+fleet library, 8 curves, the library's own guessed settings) on the same real feeders and herds;
+steps are not stacked, except in the final "combined" step. Full tables and notes: the ledger in
+`docs/STUDIES.md`; files `outputs/study_e/<step>_results.csv` and `<step>_details.csv`.
+MAE kW per home (no herd, no model: 0.0426); % = share of the normal forecast's herd cost removed.
+
+| Step | Placebo (no herd) | Own herd (30 %) | Foreign herd (30 %) | Sudden jump | Verdict |
+|---|---|---|---|---|---|
+| baseline: joint VB, fleet library | 0.0427 | 79 % | 59 % | 58 % | |
+| baseline + boosting (hybrid B) | 0.0442 | 84 % | 61 % | 56 % | boosting harms without a herd |
+| settings: several fleets per family, settings learned (21 curves) | 0.0428 | 79 % | **68 %** | **67 %** | **works; reaches the method ceiling (68 %)** |
+| gating: boosting only when the VB sees a herd | **0.0427** | 84 % | 61 % | 55 % | safety switch, no accuracy gain |
+| daytype: separate weekday/weekend counts, cold-weather car counts | 0.0427 | 79 % | 58 % | – | nothing (the joint calendar terms already absorb it) |
+| kalman: exponential forgetting, tau 21 d (tau 7 d worse) | 0.0432 | 79 % | 57 % | 55 % | nothing overall |
+| combined: settings + gating | 0.0432 | **84 %** | **69 %** | 65 % | best on steady herds, small placebo cost |
+
+- **Learning the settings is the real gain.** From meter data alone the settings library finds
+  where the herd's settings lie (battery limits mostly 50–110 EUR/MWh, truth 40–110; car limits
+  mostly 60–90, truth 50–100) and reaches the 68 % that Study D measured when the model was GIVEN
+  the true settings. The 78 % predictability bound stays above every model (tonight's random
+  plug-ins are unknowable the day before).
+- **Gating is a safety switch:** with the fleet library it removes boosting's placebo harm
+  completely (0.0442 → 0.0427) and loses nothing where there is a herd.
+- **Adaptation speed (sudden jump on day 365, vs the normal forecast):** virtual battery −2 % in
+  week 1 (no herd data yet), −7 % in weeks 2–3, −16 % in weeks 4–8, −21 % settled; generic
+  gradient boosting +17 % (worse) in week 1 and only −5 % settled. The curves carry the behaviour,
+  so only a few counts must be learned.
+- **The gains only partly add up.** Combined is best on the steady herds, but costs +0.0005 kW per
+  home without a herd (0.0432 vs 0.0427) and is slightly worse than settings alone after a jump.
+  Cause: the 21-curve library assigns 38 devices to the real feeders without a herd, 71 % of them
+  the price-INDEPENDENT continuous-car clock pattern, so the herd signal crosses the gate threshold
+  (0.01 kW per home, set with the 8-curve library) on 80 % of placebo days instead of 14 %. Gating
+  on the price-dependent curves only would likely fix this, but choosing that after seeing this
+  placebo would tune the gate on the test; it must be checked on a fresh placebo (unused feeders).
+- **Recommended model:** the settings library as the main model (simplest, no ML stage, best after a
+  sudden change, essentially no placebo harm); boosting as an optional add-on (+5 points on steady
+  herds of the library's own families).
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that
