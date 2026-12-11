@@ -7,6 +7,12 @@ independent and their effects can be compared later (ledger in docs/STUDIES.md):
              guessed settings) and the same + gradient boosting (hybrid B)
   --step gating     boosting only on days where the virtual battery sees a herd
   --step settings   several fleets per family covering different settings: settings are learned
+  --step kalman     exponential forgetting (Kalman filter with random-walk counts), tau = 7 and
+                    21 days, vs the flat 56-day window. Extra tests: foreign_jump (the foreign herd
+                    switches on at full size, 30 % of homes, on day 365) and foreign_ramp (it grows
+                    from 0 to 30 % between day 300 and day 420). Reported: MAE, and MAE in time
+                    windows after the change (days 0-6, 7-20, 21-59, settled 120-240);
+                    gradient boosting (weekly refit, 56 days) is the generic ML comparison.
   --step daytype    separate counts for workdays and weekends/holidays, car counts that grow when
                     cold. Extra test "foreign_daytype_herd": the foreign herd, but its cars plug in
                     on 50 % of weekend nights instead of 70 % and need up to 40 % more energy in
@@ -57,6 +63,11 @@ def main() -> None:
     if step == "settings":
         lib_new = imp.build_settings_library(data.price, data.pv_fc)
         print(f"settings library: {lib_new.shape[1]} curves")
+    if step == "kalman":
+        full = herds["foreign_herd"]
+        herds["foreign_jump"] = full * imp.ramp(full.index, 365, 365)
+        herds["foreign_ramp"] = full * imp.ramp(full.index, 300, 420)
+        change = {"foreign_jump": 365, "foreign_ramp": 300}
     if step == "daytype":
         lib_new = imp.build_daytype_library(lib, data.temp)
         print(f"daytype library: {lib_new.shape[1]} curves")
@@ -78,6 +89,26 @@ def main() -> None:
                 y, jl, np.column_stack([lib.to_numpy() / 1000, jl.fillna(0).to_numpy(), gf]))
             f["step gating: hybrid B, boosted only with a herd"], share_on = imp.gated_hybrid(y, data, lib.to_numpy(), data.homes)
             extra[name] = {"share of days boosted": share_on}
+        elif step == "kalman":
+            for tau in (7, 21):
+                f[f"step kalman: joint VB, forgetting tau {tau} d"], _ = imp.joint_forecast_forgetting(
+                    y, data, lib.to_numpy() / 1000, tau)
+            try:
+                gf = gbm_features(data.price, data.pv_fc)
+                f["comparison: normal + GBM on raw price features"] = rs.boost_residual(y, f["normal forecast only (no prices)"], gf)
+            except ImportError:
+                pass
+            if name in change:
+                c = change[name]
+                day = _day_codes(y.index)
+                extra[name] = {}
+                windows = {"days 0-6 after change": (0, 7), "days 7-20": (7, 21), "days 21-59": (21, 60),
+                           "settled (days 120-240)": (120, 241)}
+                for k, v in f.items():
+                    e = (y - v).abs()
+                    for lab, (a, b) in windows.items():
+                        w = keep & (day >= c + a) & (day < c + b)
+                        extra[name][f"{k} | {lab}"] = round(float(e[w].mean() / data.homes * 1000), 4)
         elif step in ("settings", "daytype"):
             js, Ws = rs.joint_forecast(y, data, lib_new.to_numpy() / 1000, nonneg=True)
             f[f"step {step}: joint VB, {step} library"] = js
@@ -97,7 +128,9 @@ def main() -> None:
     print(f"\nStudy E, step {step}: MAE kW per home (no herd, no model: {base_mae:.4f})")
     print(res.round(4).T.to_string())
     for k, v in extra.items():
-        print(f"{k}: {v}")
+        print(f"{k}:")
+        for kk, vv in (v.items() if isinstance(v, dict) else []):
+            print(f"    {kk}: {vv}")
     if only:
         print("(--only: preview, nothing saved)")
         return

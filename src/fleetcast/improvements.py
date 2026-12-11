@@ -98,3 +98,67 @@ def build_daytype_library(lib: pd.DataFrame, temp: pd.Series) -> pd.DataFrame:
         if c.startswith("ev_"):
             out[f"{c}|cold"] = v * hdd
     return pd.DataFrame(out, index=lib.index)
+
+
+# --- step "kalman": recent days count more (exponential forgetting) ------------------------------
+def joint_forecast_forgetting(y: pd.Series, data, extra: np.ndarray, tau_days: float, window: int = 112,
+                              lag: int = 2, lam: float = 0.1) -> tuple[pd.Series, pd.DataFrame]:
+    """Like realstudy.joint_forecast, but each training day is weighted exp(-age / tau_days).
+
+    This is recursive least squares with a forgetting factor, i.e. a Kalman filter whose state
+    (the counts and normal-forecast coefficients) follows a random walk: small tau = the state may
+    change fast (quick adaptation, noisier); large tau = slow change (smooth, slower). The counts
+    stay non-negative (same active-set rule as joint_forecast). Window: 112 days, so old days
+    still help when tau is large."""
+    Xn = rs.normal_features(y.index, data.pv_fc, data.temp)
+    X = np.column_stack([Xn, extra])
+    k_n, k_e = Xn.shape[1], extra.shape[1]
+    yy = y.to_numpy()
+    day = _day_codes(y.index)
+    fc = np.full(len(yy), np.nan)
+    W = np.full((day.max() + 1, k_e), np.nan)
+    for d in range(day.max() + 1):
+        train = (day <= d - lag) & (day > d - lag - window)
+        if np.unique(day[train]).size < 28:
+            continue
+        age = (d - lag) - day[train]
+        sw = np.sqrt(np.exp(-age / tau_days))
+        Xt_all, yt = X[train] * sw[:, None], yy[train] * sw
+        active = np.ones(k_e, bool)
+        for _ in range(k_e + 1):
+            cols = np.r_[np.arange(k_n), k_n + np.flatnonzero(active)]
+            Xt = Xt_all[:, cols]
+            reg = np.zeros(len(cols)); reg[:k_n] = lam
+            beta = np.linalg.solve(Xt.T @ Xt + np.diag(reg) + 1e-9 * np.eye(len(cols)), Xt.T @ yt)
+            we = beta[k_n:]
+            if np.all(we >= 0) or not active.any():
+                break
+            idx_act = np.flatnonzero(active)
+            active[idx_act[np.argmin(we)]] = False
+        w_full = np.zeros(k_e); w_full[np.flatnonzero(active)] = beta[k_n:]
+        W[d] = w_full
+        today = day == d
+        fc[today] = X[today][:, cols] @ beta
+    return pd.Series(fc, index=y.index), pd.DataFrame(W)
+
+
+def ramp(index: pd.DatetimeIndex, start_day: int, end_day: int) -> np.ndarray:
+    """Share of the full herd active: 0 before start_day, linear to 1 at end_day (jump if equal)."""
+    day = _day_codes(index)
+    if end_day <= start_day:
+        return (day >= start_day).astype(float)
+    return np.clip((day - start_day) / (end_day - start_day), 0, 1)
+
+
+def recovery_days(err_abs: pd.Series, change_day: int, tol: float = 1.10) -> float:
+    """NOT used in the results: it compares each model with its OWN settled level, so a model that
+    settles lower looks slower. Study E reports MAE in fixed time windows instead.
+    Days after `change_day` until the 7-day mean daily MAE is within `tol` of the model's own
+    settled level (mean daily MAE on days change+120 .. change+240)."""
+    day = _day_codes(err_abs.index)
+    daily = pd.Series(err_abs.to_numpy()).groupby(day).mean()
+    settled = daily.loc[change_day + 120: change_day + 240].mean()
+    roll = daily.rolling(7).mean()
+    after = roll.loc[change_day + 6:]
+    ok = after[after <= tol * settled]
+    return float(ok.index[0] - change_day) if len(ok) else float("nan")

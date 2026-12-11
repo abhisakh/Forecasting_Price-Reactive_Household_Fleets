@@ -1,0 +1,6 @@
+,normal forecast only (no prices),"baseline: joint VB, fleet library","step kalman: joint VB, forgetting tau 7 d","step kalman: joint VB, forgetting tau 21 d",comparison: normal + GBM on raw price features,oracle (herd known),normal forecast only (no prices) | herd cost removed %,"baseline: joint VB, fleet library | herd cost removed %","step kalman: joint VB, forgetting tau 7 d | herd cost removed %","step kalman: joint VB, forgetting tau 21 d | herd cost removed %",comparison: normal + GBM on raw price features | herd cost removed %,oracle (herd known) | herd cost removed %
+placebo,0.0426,0.0427,0.0554,0.0432,0.0458,0.0426,,,,,,
+own_herd,0.1835,0.0719,0.0820,0.0718,0.1343,0.0426,0.0000,79.1862,72.0344,79.2577,34.8883,100.0000
+foreign_herd,0.0695,0.0536,0.0664,0.0542,0.0661,0.0426,0.0000,58.8632,11.4864,56.9783,12.5638,100.0000
+foreign_jump,0.0580,0.0491,0.0618,0.0495,0.0574,0.0426,0.0000,57.7588,-24.4056,55.0132,4.2999,100.0000
+foreign_ramp,0.0575,0.0485,0.0614,0.0490,0.0566,0.0426,0.0000,60.5171,-25.9510,56.6706,5.9907,100.0000

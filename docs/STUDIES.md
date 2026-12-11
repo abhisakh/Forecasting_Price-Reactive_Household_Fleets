@@ -59,14 +59,42 @@ Steps are not stacked; combining the useful ones is a separate, final step. MAE 
 | baseline | same + gradient boosting (hybrid B) | 0.0442 | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 10 Dec |
 | settings (idea 1) | several fleets per family covering different settings (21 curves): settings learned from meters | 0.0428 | 0.0718 / 79 % | **0.0511 / 68 %** | Mac, 11 Dec |
 | gating (idea 2) | hybrid B, but boosting only on days where the VB sees a herd (herd signal > 0.01 kW/home) | **0.0427** (always boosted: 0.0442) | 0.0648 / 84 % | 0.0530 / 61 % | Mac, 11 Dec |
-| daytype (idea 4) | separate counts for workdays and weekends/holidays; car counts grow with heating degrees (19 curves) | Mac run pending | 0.0721 / 79 % | 0.0539 / 58 % | workspace preview 11 Dec |
-| kalman (idea 3) | weights carried over and updated daily (state space) | – | – | – | planned, with the adaptation-speed test |
+| daytype (idea 4) | separate counts for workdays and weekends/holidays; car counts grow with heating degrees (19 curves) | 0.0427 | 0.0721 / 79 % | 0.0539 / 58 % | Mac, 11 Dec |
+| kalman (idea 3) | exponential forgetting = Kalman filter with random-walk counts; tau 7 / 21 days, 112-day window | Mac run pending | Mac run pending | tau 21: 0.0542 (tau 7 worse) | workspace preview 11 Dec |
 | cost (idea 5) | train on reBAP-weighted error | – | – | – | later (needs reBAP for 2023–25) |
+
+Step "kalman" notes (workspace preview; GBM comparison and placebo follow on the Mac). Adaptation
+test: the foreign herd (30 % of homes) switches on suddenly on day 365 (jump) or grows from 0 to
+30 % between days 300 and 420 (ramp). MAE kW per home in windows after the change:
+
+| Jump on day 365 | whole period | days 0–7 | days 15–25 | days 35–55 | settled (120–240) |
+|---|---|---|---|---|---|
+| normal forecast | 0.0580 | 0.0639 | 0.0679 | 0.0792 | 0.0737 |
+| baseline (flat 56-day window) | **0.0491** | **0.0630** | 0.0622 | 0.0644 | 0.0582 |
+| forgetting tau 7 d | 0.0618 | 0.0944 | 0.0632 | 0.0657 | 0.0660 |
+| forgetting tau 21 d | 0.0495 | 0.0716 | **0.0580** | **0.0606** | **0.0565** |
+
+| Ramp days 300–420 | whole period | during ramp | days 420–480 | settled |
+|---|---|---|---|---|
+| normal forecast | 0.0575 | 0.0539 | 0.0687 | 0.0737 |
+| baseline | **0.0485** | 0.0488 | **0.0554** | 0.0582 |
+| forgetting tau 21 d | 0.0490 | 0.0488 | 0.0573 | **0.0565** |
+
+- **No net gain.** tau 21 is better 2–8 weeks after a jump and in the settled period, but worse in
+  the first week (it over-reacts to the first few herd days) and slightly worse with a constant
+  herd (0.0542 vs 0.0536); over the whole period it ties or loses. tau 7 is too nervous everywhere,
+  even before any change.
+- **The baseline already adapts quickly:** after a sudden jump it gains nothing in the first week
+  (no herd data yet: day D only sees meters up to D−2), but by days 15–25 it has most of its
+  advantage over the normal forecast (0.0622 vs 0.0679), and it follows a gradual ramp without lag.
+- Measured as MAE in fixed windows; a "days to recover" measure was dropped because it compares
+  each model with its own settled level, which makes a model that settles lower look slower.
 
 Step "daytype" notes: no gain, slight loss (0.0536 → 0.0539 foreign, 0.0719 → 0.0721 own).
 Even on a herd CONSTRUCTED to have the effect (cars plug in on 50 % instead of 70 % of weekend
 nights and need up to 40 % more energy in winter; `foreign_daytype_herd`), the step does not help:
-0.0550 baseline vs 0.0552. Reason: the joint model already contains the supplier's calendar terms
+0.0550 baseline vs 0.0552 (it does see fewer weekend cheapest-plan cars, 25 vs 29, but this
+brings no accuracy). Reason: the joint model already contains the supplier's calendar terms
 (quarter-hour × day type) and heating-degree terms, fitted together with the curves, so the
 weekend and winter level of the herd is already absorbed there; the extra columns only add
 estimation noise. Consequence: not worth combining. (The ordinary herds have no day dependence,

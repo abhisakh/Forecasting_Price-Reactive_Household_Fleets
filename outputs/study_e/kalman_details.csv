@@ -1,0 +1,21 @@
+,foreign_jump,foreign_ramp
+normal forecast only (no prices) | days 0-6 after change,0.0662,0.0357
+normal forecast only (no prices) | days 7-20,0.0708,0.038
+normal forecast only (no prices) | days 21-59,0.0746,0.045
+normal forecast only (no prices) | settled (days 120-240),0.0737,0.0697
+"baseline: joint VB, fleet library | days 0-6 after change",0.0652,0.0357
+"baseline: joint VB, fleet library | days 7-20",0.0657,0.0379
+"baseline: joint VB, fleet library | days 21-59",0.0623,0.0427
+"baseline: joint VB, fleet library | settled (days 120-240)",0.0582,0.0555
+"step kalman: joint VB, forgetting tau 7 d | days 0-6 after change",0.101,0.0512
+"step kalman: joint VB, forgetting tau 7 d | days 7-20",0.0702,0.0607
+"step kalman: joint VB, forgetting tau 7 d | days 21-59",0.0653,0.0577
+"step kalman: joint VB, forgetting tau 7 d | settled (days 120-240)",0.066,0.0669
+"step kalman: joint VB, forgetting tau 21 d | days 0-6 after change",0.0754,0.0391
+"step kalman: joint VB, forgetting tau 21 d | days 7-20",0.065,0.0383
+"step kalman: joint VB, forgetting tau 21 d | days 21-59",0.0584,0.0419
+"step kalman: joint VB, forgetting tau 21 d | settled (days 120-240)",0.0565,0.0559
+comparison: normal + GBM on raw price features | days 0-6 after change,0.0773,0.0416
+comparison: normal + GBM on raw price features | days 7-20,0.0726,0.0421
+comparison: normal + GBM on raw price features | days 21-59,0.072,0.0452
+comparison: normal + GBM on raw price features | settled (days 120-240),0.0699,0.0702
