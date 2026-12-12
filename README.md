@@ -1,72 +1,71 @@
 # Forecasting Price-Reactive Household Fleets
 
-DSR capstone (Nov 2026 – Jan 2027). Home batteries, EVs and heat pumps are increasingly steered by
-third-party software (Tibber, 1KOMMA5° Heartbeat, car apps, evcc) that reacts to the same public
-15-minute day-ahead price. The electricity supplier does not see or control these devices but pays
-the imbalance price (reBAP) on every quarter-hour where its forecast is wrong. This project builds
-a price-aware add-on forecaster for that hidden fleet and measures, in euros, what it changes.
+**A forecasting add-on for German electricity suppliers whose customers' home batteries and EVs
+are steered by third-party software on the 15-minute day-ahead price.**
 
-**Start here:** [`outputs/first_estimate_findings.md`](outputs/first_estimate_findings.md) for results,
-corrections and open methodological points (every number names the script that prints it), and
-[`docs/STUDIES.md`](docs/STUDIES.md) for the catalogue of studies: question, command, outputs, status.
+Since the 15-minute day-ahead market (October 2025) and the MiSpeL rules (October 2026), home
+batteries may trade grid power in both directions without losing their EEG support. Software
+such as Tibber, 1KOMMA5° Heartbeat, evcc or EMHASS steers them on the same public price, so they
+move together. The supplier does not see or control these devices, but it carries their effect on
+its balancing group and pays the imbalance price (reBAP) on every quarter-hour its forecast is
+wrong. This project models that hidden "herd" as a **virtual fleet battery**: a library of
+documented control behaviours whose counts and settings are learned from the supplier's meter
+data and added to its normal forecast.
 
-## Status
-Done – market context: data pipeline, one-strategy battery simulator, euro settlement, feedback of
-a national fleet on the system imbalance and reBAP, before/after-MiSpeL comparison, analysis of
-what drives the imbalance (2019–2026).
-Done – forecasters (10 Dec): four-strategy mixed fleet; Study A (battery effect only) and Study B
-(household load − rooftop PV + batteries + noise); forecasters blind, 28-day average, 2-day
-persistence, ridge, gradient boosting, virtual battery, and two hybrids; held-out-behaviour test.
-**Current best model: hybrid B** (virtual battery + gradient boosting on curves and raw features):
-0.095 kW per home in Study A, 0.132 in Study B, robust when a behaviour is missing.
-Done – real data (10 Dec): FeederBW, 26 residential Netze BW feeders (1,238 homes, 2023–25).
-No measurable price response in 2023–25 (Step 8). **Study C** (real feeders + simulated
-price-steered layer, Mac run with all 13 forecasters): **joint hybrid B** (the supplier's
-regression extended by the virtual-battery curves, then gradient boosting on its remaining
-error) removes 85–90 % of the herd's accuracy cost (0.065 kW/home with 30 % of homes steered vs
-0.184 for the normal forecast). Placebo on real feeders without a herd: the joint virtual
-battery stays harmless (learns 1.7 batteries), but 6 of 13 forecasters, including all boosted
-ones, are worse than the plain normal forecast, so boosting should switch on only once a herd
-is detected.
-**Study D** (herd from evcc/EMHASS-style rules the model does not know): the original three
-curves remove only 7 % of the herd cost (the home advantage was real); an extended library of
-representative fleets per software family, with its own assumed settings, removes 59 % (61 % with boosting; method
-ceiling with the herd's true settings 68 %, predictability bound 78 %), does no harm without a
-herd, and loses 0–23 points when one family is unknown.
-**Study E** (one improvement at a time, ledger in `docs/STUDIES.md`, Step 11 in the findings):
-learning the settings from the meters lifts the foreign herd from 59 % to 68 % (the method
-ceiling); gating removes boosting's harm without a herd; day-dependent counts and Kalman-style
-forgetting bring nothing; after a sudden herd the virtual battery adapts within 2–3 weeks while
-generic gradient boosting barely helps even after months. Recommended model: settings library,
-boosting optional.
-Next: plausibility check of herd sizes against published fleet numbers, decision on Bayesian /
-reinforcement-learning extensions, uncertainty bands, dashboard.
+DSR capstone, Nov 2026 – Jan 2027.
 
-## Scripts (run from the project folder)
-| Script | What it does | Output |
+## Key results
+
+| Question | Answer | Where |
 |---|---|---|
-| `scripts/study_a_battery.py` | **Study A:** meter total = batteries' grid effect only; all forecasters incl. hybrids (with scikit-learn); held-out test | `outputs/study_a/` |
-| `scripts/study_b_household.py` | **Study B:** household load − rooftop PV + batteries + noise | `outputs/study_b/` |
-| `scripts/study_e_improvements.py` | **Study E:** one improvement at a time vs the Study D baseline (`--step settings`, `--step gating`) | `outputs/study_e/` |
-| `scripts/study_d_foreign_herd.py` | **Study D:** herd from foreign control logic, original curves | `outputs/study_d/` |
-| `scripts/study_d_library.py` | **Study D:** extended library, held-out families, placebo | `outputs/study_d/library_*` |
-| `scripts/study_c_real_feeders.py` | **Study C:** real FeederBW feeders + simulated price-steered layer | `outputs/study_c/` |
-| `scripts/first_estimate.py` | Simulates a fleet on real prices; settles five forecasts at historical reBAP | `outputs/first_estimate.csv` |
-| `scripts/herding_feedback.py` | Adds a national fleet's unplanned reaction to the system imbalance and shifts reBAP | `outputs/herding_feedback.csv/.png` |
-| `scripts/before_after_mispel.py` | One-way (before Oct 2026) vs two-way (after) batteries | `outputs/before_after_mispel.csv` |
-| `scripts/step_sensitivity.py` | Results with and without the reBAP step at zero | `outputs/step_sensitivity.csv` |
-| `scripts/imbalance_sources.py` | Share of imbalance variance from load, wind, solar forecast errors and batteries | `outputs/imbalance_sources.csv/.png` |
-| `scripts/solar_battery_trend.py` | Sunny-vs-cloudy evening gap per year, 2019–2026, against home-battery capacity | `outputs/solar_battery_trend.csv/.png` |
-| `scripts/nrv_yearly_stats.py` | Size and time-of-day pattern of the system imbalance per year | `outputs/nrv_yearly_stats.csv` |
-| `scripts/feederbw_select.py` | Rank the 200 FeederBW feeders, pick residential ones | `outputs/feederbw/feeder_selection.csv` |
-| `scripts/feederbw_prepare.py` | 1-min parquet → 15-min CSV + hourly weather (Mac, needs pyarrow) | `data/raw/feederbw/*.csv`, `outputs/feederbw/feeder_quality.csv` |
-| `scripts/feeder_price_response.py` | Did real feeders respond to the day-ahead price in 2023–25? | `outputs/feederbw/price_response_*` |
+| Was there a price-following herd before the reform? | No measurable one in 1,238 real homes (2023–25) | Step 8 |
+| What does ignoring a herd cost on real load? | +43 % forecast error with the streets' own batteries on price mode; ×4 with 30 % of homes | Study C |
+| How much does the add-on recover? | 85–90 % of that extra error (joint model on real feeders) | Study C |
+| Does it invent a herd where there is none? | No: placebo on real feeders unchanged (0.0425 vs 0.0426 kW/home) | Study C |
+| Does it handle software it was not built for? | Original 3 curves: 7 %; behaviour library learning the settings: **68 %**, the method ceiling (bound 78 %) | Studies D, E |
+| How fast does it adapt to a new herd? | Within 2–3 weeks; generic gradient boosting barely helps even after months | Study E |
+| What is it worth? | ≈100 € less money at stake per steered battery per year at the real 2025–26 reBAP | Study F |
+| Are the herd sizes realistic? | 3–7 % of homes: within 1–3 years for any supplier; 30 %: stress test | Step 12 |
 
-Real-data call for the first estimate (it has no default paths):
-`python scripts/first_estimate.py --da data/raw/smard_day_ahead.csv --rebap data/raw/rebap.csv`.
-`python scripts/first_estimate.py --synthetic` runs on made-up prices to check the code without data.
-Gradient boosting needs scikit-learn (`pip install -r requirements.txt` in your `.venv`).
-Superseded outputs from earlier versions are kept in `outputs/archive/`.
+Recommended model: the supplier's normal regression extended by the **settings library**
+(several representative fleets per software family), fitted jointly, refitted daily on meter data
+up to D−2. Gradient boosting on top is optional and should only be switched on once a herd is
+detected (gating).
+
+## Where to read more
+- [`outputs/first_estimate_findings.md`](outputs/first_estimate_findings.md): every result, Steps 1–13,
+  with caveats; each number names the script that produced it.
+- [`docs/STUDIES.md`](docs/STUDIES.md): the catalogue of studies and the Study E ledger.
+- [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md): which real datasets were considered, chosen, and why.
+
+## Dashboard
+An interactive Streamlit dashboard presents every study (overview, market context, Studies A–F,
+plausibility, methods and limitations). It only reads the study outputs; it fits no model.
+```bash
+pip install -r requirements.txt -r requirements-dashboard.txt
+python scripts/build_dashboard_data.py   # once, ~10-15 min: 15-minute series for the week charts
+streamlit run dashboard/app.py
+```
+Code: `dashboard/app.py` (navigation), `dashboard/pages_content.py` (one function per page),
+`dashboard/theme.py` (colours by role: grey = normal forecast, blue = virtual battery, orange =
+generic ML, yellow = hybrid, aqua = oracle, violet = herd), `dashboard/data.py` (cached loaders).
+
+## The studies
+| Study | Question | Script | Output |
+|---|---|---|---|
+| Market context | How big is the exposure; when does a herd move reBAP; what drives the imbalance | `first_estimate.py`, `herding_feedback.py`, `before_after_mispel.py`, `step_sensitivity.py`, `imbalance_sources.py`, `solar_battery_trend.py`, `nrv_yearly_stats.py` | `outputs/*.csv` |
+| A – battery only | Which forecaster finds a simulated herd? | `study_a_battery.py` | `outputs/study_a/` |
+| B – simulated households | Does it survive household load, rooftop PV and noise? | `study_b_household.py` | `outputs/study_b/` |
+| Real data check | Did real feeders follow the price in 2023–25? | `feederbw_select.py`, `feederbw_prepare.py`, `feeder_price_response.py` | `outputs/feederbw/` |
+| C – real feeders | Real load + simulated price layer: cost of ignoring the herd, recovery, placebo | `study_c_real_feeders.py` | `outputs/study_c/` |
+| D – foreign herd | A herd from evcc/EMHASS rules the model does not know; behaviour library; held-out families | `study_d_foreign_herd.py`, `study_d_library.py` | `outputs/study_d/` |
+| E – improvements | One change at a time: settings, gating, day type, Kalman, combined; adaptation speed | `study_e_improvements.py --step <name>` | `outputs/study_e/` |
+| F – euros | The improvement settled at the real 2025–26 reBAP | `study_f_euros.py` | `outputs/study_f/` |
+
+All scripts run from the project folder (`python scripts/<name>.py`). Gradient boosting and the
+hybrids need scikit-learn; the FeederBW conversion needs pyarrow (`pip install -r requirements.txt`).
+`first_estimate.py` needs `--da data/raw/smard_day_ahead.csv --rebap data/raw/rebap.csv`
+(or `--synthetic` to check the code without data). Superseded outputs are in `outputs/archive/`.
 
 ## Code (`src/fleetcast/`)
 | Module | Contents |
@@ -81,6 +80,7 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 | `foreign.py` | Study D herd: evcc battery limits, EMHASS-style optimiser, evcc car plans, random settings; `causal=True` for forecast curves |
 | `library.py` | Extended behaviour library: default devices, settings grid, or representative fleets with the library's own assumed settings |
 | `realstudy.py` | Study C: gap-filled real total, price layer, the supplier's normal forecast learned from meters, joint models (normal regression + virtual-battery curves or price features), boosting on their residual |
+| `eurostudy.py` | Study F: real load shifted by 104 weeks onto the 2025–26 reBAP period; euros at historical reBAP, with a national herd, and as exposure |
 | `realdata.py` | Loaders for FeederBW feeders, hourly prices, weather, BW holidays/day types |
 | `models.py` | Forecasters that see only totals + public inputs: virtual-fleet-battery (rolling non-negative weights), ridge on price-rank features, gradient boosting (scikit-learn), and hybrids A (VB + boosting on the VB curves) and B (VB + boosting on curves + raw price/PV/time features) |
 | `balancing.py` | reBAP spread as a function of the system imbalance, fitted separately for long and short grid (keeps the step at zero); counterfactual spread |
@@ -102,26 +102,28 @@ Superseded outputs from earlier versions are kept in `outputs/archive/`.
 Downloaded via the SMARD chart-data JSON (filters 4169, 410, 411, 4067, 123, 1225, 3791, 4068, 125)
 and the netztransparenz CSV export. Real household data: see `docs/DATA_SOURCES.md`. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
 
+## Tests
+`python -m pytest tests`: clock-change days, German number parsing, settlement sign, battery
+limits, per-device full cycling, energy balance and losses, the reBAP step at zero, non-negative
+weight fitting, missing-day detection, recovery of a known herd, and **no look-ahead** in every
+forecaster, in Study C's normal and joint models and in the behaviour libraries (removing later
+data must not change earlier forecasts). Tests needing scikit-learn are skipped without it.
+
 ## Version control
 Git repository (commits on the Mac; the shared workspace cannot delete git lock files).
 `outputs/` is tracked on purpose, as the evidence behind every number; `data/raw/` is not
-(re-download with the steps above). After a run: `git add . && git commit -m "..."`.
-
-## Tests
-`python -m pytest tests` (or run the functions in `tests/test_core.py` directly): clock-change days,
-German number parsing, settlement sign, battery limits, per-device full cycling, aggregate energy
-balance, the reBAP step at zero, non-negative weight fitting, the mixed-fleet total, missing-day
-detection, no look-ahead in the ridge, virtual-battery and both hybrid forecasts and in Study C's
-normal and joint models and in the behaviour library, recovery of a known herd by the joint
-virtual battery, and energy losses of the simulated price layer (removing
-later data must not change earlier forecasts; the hybrid test needs scikit-learn and is skipped
-without it).
+(re-download with the steps in the data section and `docs/DATA_SOURCES.md`).
 
 ## Main limitations
-The market analyses use one strategy for all devices (maximum herding); the forecaster studies use
-a four-strategy mix whose behaviours are also the building blocks of the virtual battery (home
-advantage, addressed by the held-out test and hybrid B). The unplanned share of the fleet's
-reaction is an assumption; the reBAP curve is extended linearly beyond observed imbalances;
-settlement results depend on the choice of baseline and, at historical reBAP, can favour less
-accurate forecasts. Meter data is simulated; household shape and noise are approximations.
-Details in the findings file.
+- **The herd is simulated.** No price-steered herd exists in public data yet (Step 8); household
+  load, solar, noise and existing batteries are real (Studies C–F), the price-steered layer is not.
+- **Home advantage.** The model's behaviour library and the simulated herd come from the same
+  author; Study D's foreign herd and held-out families measure how much this matters (a lot for
+  the original three curves, much less for the settings library).
+- **Hourly prices in 2023–25** make the herd in Studies C–E blockier than in today's 15-minute
+  market; Study F uses the real 15-minute prices of 2025–26 on shifted real load.
+- **Euros.** Signed euros at historical reBAP can favour a worse forecast by luck of sign; the
+  "exposure" and the national-herd counterfactual are the robust comparisons. The counterfactual
+  rests on the historical relation between imbalance and reBAP and on assumed herd sizes.
+- **Normal forecast** uses the actual temperature of the day (a perfect temperature forecast);
+  with yesterday's temperature its error is 12 % higher (Step 9).

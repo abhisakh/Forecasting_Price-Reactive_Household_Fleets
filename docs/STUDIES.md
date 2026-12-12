@@ -148,8 +148,14 @@ sensible (battery limits mostly 50–110 EUR/MWh, true 40–110; car limits most
 50–100). Placebo: 38 devices learned, mostly the fixed "continuous car" clock pattern
 (plausibly real EVs), error +0.0002. No effect on the own herd (it has none of these families).
 
-Planned next studies (same template): learning curve (2–12 weeks of data), fleet change half
-way through, uncertainty bands.
+Study F (euros): `python scripts/study_f_euros.py` → `outputs/study_f/results.csv`. Real load
+shifted by 104 weeks onto Oct 2025 – Oct 2026, herd on the real 15-minute prices, errors settled
+at the real reBAP. Settings library: ≈100 € less money at stake per steered battery per year
+(80-battery herd; perfect forecast 120 €); ≈16 € real saving per device once a national herd of
+100,000 moves reBAP. Result: Step 13.
+
+Possible extensions (not part of the capstone scope): uncertainty bands (quantile forecasts),
+a fresh placebo on unused FeederBW feeders for a price-curves-only gate, cost-weighted training.
 
 ## Market analyses (context and motivation)
 

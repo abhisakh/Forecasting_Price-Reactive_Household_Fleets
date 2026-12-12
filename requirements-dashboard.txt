@@ -1,0 +1,3 @@
+# Dashboard only (on top of requirements.txt)
+streamlit>=1.40
+plotly>=5.22

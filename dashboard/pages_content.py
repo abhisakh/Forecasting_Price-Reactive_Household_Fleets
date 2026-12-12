@@ -1,0 +1,525 @@
+"""One function per dashboard page. Numbers come from the study outputs (see data.py)."""
+from __future__ import annotations
+
+import datetime as dt
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+from plotly.subplots import make_subplots
+
+import data as D
+from theme import (AQUA, BLUE, GREY, INK, INK2, ORANGE, SEQ, VIOLET, YELLOW, header, hbar, kpi,
+                   role_color, show, takeaway)
+
+MISSING = ("Series not built yet. Run `python scripts/build_dashboard_data.py` from the repository "
+           "root (about 10–15 minutes), then reload.")
+
+
+def _missing(name: str) -> None:
+    st.info(f"`{name}` not found. " + MISSING, icon=":material/info:")
+
+
+def _line(fig, x, y, name, color, width=2, dash=None, row=None, col=None, opacity=1.0):
+    tr = go.Scatter(x=x, y=y, name=name, mode="lines", line=dict(color=color, width=width, dash=dash),
+                    opacity=opacity, hovertemplate="%{y:.3f}<extra>" + name + "</extra>")
+    fig.add_trace(tr, row=row, col=col) if row else fig.add_trace(tr)
+
+
+# ------------------------------------------------------------------------------------------ overview
+def overview():
+    header("Forecasting price-reactive household fleets",
+           "From 1 October 2026 (MiSpeL), home batteries and electric cars may trade with the grid in both "
+           "directions. Third-party software (Tibber, 1KOMMA5°, evcc, EMHASS) steers them on the same public "
+           "15-minute day-ahead price, so thousands of devices move together. The supplier does not see them, "
+           "but pays the imbalance price (reBAP) on every forecast error they cause. This project builds a "
+           "forecast that learns the hidden herd from meter data alone.",
+           ["Real FeederBW load 2023–25", "Real SMARD prices", "Real reBAP 2025–26", "Walk-forward, D−2 data"])
+
+    c = st.columns(4)
+    kpi(c[0], "Own herd, real feeders", "84 %", "of the herd's extra error removed (Study C, 80 batteries)", BLUE)
+    kpi(c[1], "Unfamiliar herd", "68 %", "foreign software logic, settings library (Study E)", BLUE)
+    kpi(c[2], "Cost when no herd", "+0.5 %", "MAE on the placebo: 0.0426 → 0.0428 kW/home", GREY)
+    kpi(c[3], "Exposure saved", "≈100 €", "per steered battery and year at real 2025–26 reBAP (Study F)", AQUA)
+
+    st.subheader("The idea in one picture")
+    st.markdown(
+        "- The supplier's **normal forecast** (calendar, weather, solar) is kept.\n"
+        "- Next to it sits a **virtual fleet battery**: a library of behaviour curves, one per kind of "
+        "price-steering software and setting, computed from the public day-ahead prices.\n"
+        "- One joint regression learns the normal model **and** how many devices follow each curve "
+        "(counts ≥ 0), refitted every day on meter data that arrives two days late.\n"
+        "- The learned counts are interpretable: *“about 80 batteries behave like evcc with a limit near 78 €/MWh”*.")
+
+    st.subheader("Key results")
+    t = pd.DataFrame([
+        ["A", "Synthetic homes, clean battery", "Virtual battery removes 82 % of the reducible error; hybrid with GBM 86 %"],
+        ["B", "Synthetic homes + rooftop PV + noise", "Virtual battery 87 %, hybrid 91 % of the reducible error"],
+        ["Step 8", "Real feeders 2023–25: any price herd already?", "No measurable herd yet (night −8 ± 4 W/home per 100 €/MWh)"],
+        ["C", "Real feeders + simulated price layer", "Normal forecast error +43 % (80 batteries) to ×4.3 (371); joint VB removes 79–84 %"],
+        ["D", "Herd built with different software logic", "Original 3 curves 8 %; fleet library 59 %; method ceiling 68 %, bound 78 %"],
+        ["E", "Independent improvement steps", "Settings library 68 % on the foreign herd; gating fixes the placebo; day type and forgetting add nothing"],
+        ["F", "Euros at real 2025–26 reBAP", "≈100 € exposure saved per steered battery and year (oracle 120 €)"],
+    ], columns=["Study", "Question", "Result"])
+    st.dataframe(t, hide_index=True, use_container_width=True)
+
+    takeaway("<b>Recommended model:</b> joint regression of the normal forecast with the 21-curve "
+             "<i>settings library</i>, counts ≥ 0, 56-day window, daily refit. Add gradient boosting only "
+             "when the herd is large (gated), because boosting costs accuracy when there is no herd.")
+
+
+# ------------------------------------------------------------------------------------------ market
+def market():
+    header("Market context", "Why a synchronised herd matters to a German supplier, using SMARD and netztransparenz data "
+           "and a simple national scenario model.", ["SMARD", "netztransparenz NRV / reBAP"])
+
+    hf = D.csv("herding_feedback.csv")
+    if hf is not None:
+        st.subheader("Cost grows faster than the herd")
+        d = hf[hf.unanticipated_share == 1.0]
+        fig = go.Figure()
+        for col, name, color in [("eur_per_device_year_blind", "Normal forecast (no prices)", GREY),
+                                 ("eur_per_device_year_average", "28-day average correction", "#c4c4c4"),
+                                 ("eur_per_device_year_lag2", "Copy of 2 days ago", INK2)]:
+            fig.add_trace(go.Scatter(x=d.national_devices, y=d[col], name=name, mode="lines+markers",
+                                     line=dict(color=color, width=2), marker=dict(size=8),
+                                     hovertemplate="%{x:,} devices<br>%{y:.0f} €/device/yr<extra>" + name + "</extra>"))
+        fig.update_layout(title="Imbalance cost per steered device and year vs national herd size",
+                          xaxis_title="Price-steered devices in Germany (log scale)", yaxis_title="€ per device and year",
+                          xaxis_type="log")
+        show(fig, d, key="hf")
+        takeaway("A large national herd moves the system imbalance itself, so reBAP moves against the herd: "
+                 "each device's cost rises as more devices join. Below about 25,000 devices the effect is noise.")
+
+    c1, c2 = st.columns(2)
+    ba = D.csv("before_after_mispel.csv")
+    if ba is not None:
+        with c1:
+            fig = go.Figure()
+            for reg, color in [("before MiSpeL (one-way)", "#9cc3ef"), ("after MiSpeL (two-way)", BLUE)]:
+                x = ba[ba.regime == reg]
+                fig.add_trace(go.Bar(x=x.national_batteries.map("{:,}".format), y=x.eur_blind, name=reg,
+                                     marker=dict(color=color, cornerradius=4),
+                                     hovertemplate="%{x} batteries<br>%{y:.0f} €/battery/yr<extra>" + reg + "</extra>"))
+            fig.update_layout(title="Before vs after MiSpeL", xaxis_title="Price-steered batteries in Germany",
+                              yaxis_title="€ per battery and year (normal forecast)", barmode="group")
+            show(fig, ba, key="ba")
+    src = D.csv("imbalance_sources.csv")
+    if src is not None:
+        with c2:
+            s = src.copy()
+            s["share_pct"] = s.share_pct.round(2)
+            show(hbar(s, "source", "share_pct", "What explains the system imbalance today (share of variance)",
+                      "% of NRV variance", fmt=".1f", colors=[GREY, GREY, GREY, GREY, BLUE, "#d9d9d9"]), s, key="src")
+
+    nrv = D.csv("nrv_yearly_stats.csv")
+    if nrv is not None:
+        st.subheader("The system imbalance by time of day")
+        cols = {"mean_night_00_06_mw": "00–06", "mean_morning_06_10_mw": "06–10", "mean_midday_10_17_mw": "10–17",
+                "mean_evening_17_21_mw": "17–21", "mean_late_21_24_mw": "21–24"}
+        fig = go.Figure()
+        for i, y in enumerate([2019, 2022, 2024, 2026]):
+            r = nrv[nrv.year == y].iloc[0]
+            fig.add_trace(go.Scatter(x=list(cols.values()), y=[r[k] for k in cols], name=str(y), mode="lines+markers",
+                                     line=dict(color=SEQ[min(i + 1, 4)], width=2), marker=dict(size=8)))
+        fig.update_layout(title="Mean NRV-Saldo per time window", xaxis_title="Time of day (local)", yaxis_title="MW")
+        show(fig, nrv, key="nrv")
+        takeaway("Midday imbalance turned negative from 2025 (solar), the evening window grew in 2026: "
+                 "exactly the hours where price-steered batteries charge and discharge.")
+
+
+# ------------------------------------------------------------------------------------------ A & B
+def synthetic():
+    header("Studies A & B: synthetic homes",
+           "Proof of concept on simulated homes. A: household load plus one clean price-steered battery per home. "
+           "B: adds rooftop PV, noise and a mix of software. Error share removed is measured against the forecast "
+           "that ignores prices.", ["Simulated", "Walk-forward"])
+    tabs = st.tabs(["Study A: clean battery", "Study B: PV + noise + mix"])
+    for tab, rel in zip(tabs, ["study_a/results.csv", "study_b/results.csv"]):
+        r = D.csv(rel)
+        if r is None:
+            continue
+        with tab:
+            r = r.copy()
+            r["forecaster"] = r.forecast.map(lambda s: D.short(s).replace("Hybrid b", "Hybrid B"))
+            r = r.sort_values("mae_kw_per_home")
+            c1, c2 = st.columns(2)
+            with c1:
+                show(hbar(r, "forecaster", "mae_kw_per_home", "Forecast error", "MAE, kW per home",
+                          colors=[role_color(x) for x in r.forecast]), key=rel + "m")
+            with c2:
+                show(hbar(r, "forecaster", "pct_of_reducible_error_removed", "Reducible error removed", "%",
+                          fmt=".0f", colors=[role_color(x) for x in r.forecast]),
+                     r[["forecaster", "mae_kw_per_home", "rmse_kw_per_home", "pct_of_reducible_error_removed"]].round(3),
+                     key=rel + "p")
+    takeaway("The virtual battery beats generic gradient boosting on price features in both studies; "
+             "combining the two (hybrid B) is best when the herd is the main source of error.")
+
+
+# ------------------------------------------------------------------------------------------ real check
+def realcheck():
+    header("Real-data check: is there a price herd already?",
+           "26 FeederBW low-voltage feeders (1,238 homes, Baden-Württemberg), hourly, April 2023 – March 2025. "
+           "Per feeder: load regressed on calendar, weather and the within-day price deviation. A price-steered "
+           "fleet would draw more when the price is low, giving a negative slope.", ["Real data", "Step 8"])
+    r = D.csv("feederbw/price_response_per_feeder.csv")
+    if r is None:
+        return _missing("price_response_per_feeder.csv")
+    r = r.copy()
+    r["night slope (W/home per 100 €/MWh)"] = (1000 * r.b_dp_night).round(1)
+    r["± s.e."] = (1000 * r.se_dp_night).round(1)
+    fig = go.Figure()
+    for g, color in [("battery_heavy", BLUE), ("battery_light", GREY)]:
+        x = r[r.group == g]
+        fig.add_trace(go.Scatter(
+            x=x.bat_kW_home, y=x["night slope (W/home per 100 €/MWh)"], mode="markers", name=g.replace("_", " "),
+            marker=dict(size=11, color=color, line=dict(color="white", width=2)),
+            error_y=dict(type="data", array=x["± s.e."], color=color, thickness=1.2, width=0),
+            customdata=np.c_[x.feeder, x.homes],
+            hovertemplate="feeder %{customdata[0]} (%{customdata[1]} homes)<br>battery %{x:.2f} kW/home"
+                          "<br>slope %{y:.1f} W/home<extra></extra>"))
+    fig.add_hline(y=0, line=dict(color=INK2, width=1))
+    fig.update_layout(title="Night-time price response (22–06 h, no solar) vs installed battery power",
+                      xaxis_title="Installed battery power, kW per home",
+                      yaxis_title="W per home per 100 €/MWh cheaper", height=460)
+    show(fig, r[["feeder", "homes", "group", "bat_kW_home", "ev_kW_home", "pv_kW_home",
+                 "night slope (W/home per 100 €/MWh)", "± s.e.", "r2"]], key="rc")
+    takeaway("Pooled, battery-heavy feeders draw −8.2 ± 3.7 W per home more per 100 €/MWh cheaper night hour: "
+             "a hint, but no herd that would trouble a supplier yet. Daytime slopes are confounded by solar. "
+             "This is why Studies C–F keep the real load and add a simulated price-steered layer.")
+
+
+# ------------------------------------------------------------------------------------------ Study C
+C_STAGE = {"stage1_real_only": "Real feeders only (placebo)", "stage2_existing": "80 existing batteries steered",
+           "stage2_existing_headroom": "80 batteries, seasonal headroom (≈44 active)",
+           "stage2_growth30": "371 steered batteries (30 % of homes)"}
+C_SHOW = ["normal forecast only (no prices)", "joint: normal + ridge price features", "normal + GBM on raw price features",
+          "joint: normal + virtual battery", "joint VB + GBM on curves + raw features (hybrid B)", "oracle (herd known exactly)"]
+
+
+def study_c():
+    header("Study C: real feeders with a simulated price layer",
+           "Real household load, solar, noise and existing batteries (26 feeders, 1,238 homes). The feeders' own "
+           "batteries are switched to price mode on the real 2023–25 day-ahead prices; nothing else changes. "
+           "Every model sees only meter data two days old.", ["Real load", "Simulated price layer", "D−2 walk-forward"])
+    r = D.csv("study_c/results.csv")
+    if r is None:
+        return _missing("study_c/results.csv")
+    stage = st.segmented_control("Scenario", list(C_STAGE)[1:], format_func=C_STAGE.get, default="stage2_existing")
+    stage = stage or "stage2_existing"
+    x = r[(r.stage == stage) & r.forecast.isin(C_SHOW)].copy()
+    x["forecaster"] = x.forecast.map(D.short)
+    base = r[(r.stage == "stage1_real_only") & (r.forecast == C_SHOW[0])].mae_kw_per_home.iloc[0]
+
+    c1, c2 = st.columns(2)
+    with c1:
+        xs = x.sort_values("mae_kw_per_home")
+        show(hbar(xs, "forecaster", "mae_kw_per_home", "Forecast error", "MAE, kW per home",
+                  colors=[role_color(f) for f in xs.forecast], ref=base, ref_name="no herd"), key="cm")
+    with c2:
+        xp = x[x.forecast != C_SHOW[0]].sort_values("pct_of_herd_cost_removed", ascending=False)
+        show(hbar(xp, "forecaster", "pct_of_herd_cost_removed", "Herd cost removed", "% of the extra error caused by the herd",
+                  fmt=".0f", colors=[role_color(f) for f in xp.forecast]),
+             x[["forecaster", "mae_kw_per_home", "rmse_kw_per_home", "pct_of_herd_cost_removed"]].round(4), key="cp")
+
+    st.subheader("A week up close")
+    s = D.series("c_series.csv.gz")
+    if s is None:
+        _missing("outputs/dashboard/c_series.csv.gz")
+    else:
+        n = st.radio("Herd size", [80, 371], horizontal=True, format_func=lambda v: f"{v} steered batteries")
+        lo, hi = s.index[0].date() + dt.timedelta(days=60), s.index[-1].date() - dt.timedelta(days=7)
+        start = st.slider("Week starting", min_value=lo, max_value=hi, value=dt.date(2024, 1, 15), format="DD MMM YYYY")
+        w = s.loc[str(start):str(start + dt.timedelta(days=6))]
+        y = w.real_load + w[f"herd_{n}"]
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.68, 0.32], vertical_spacing=0.06)
+        _line(fig, w.index, y, "Measured load (real + herd)", INK, 1.6, row=1, col=1)
+        _line(fig, w.index, w[f"normal_{n}"], "Normal forecast (no prices)", GREY, 2, row=1, col=1)
+        _line(fig, w.index, w[f"vb_{n}"], "Joint virtual battery", BLUE, 2, row=1, col=1)
+        _line(fig, w.index, w[f"herd_{n}"], "Simulated herd", VIOLET, 1.8, row=2, col=1)
+        fig.update_yaxes(title_text="kW per home", row=1, col=1)
+        fig.update_yaxes(title_text="herd, kW/home", row=2, col=1)
+        fig.update_layout(height=560, hovermode="x unified", title="Load and forecasts, 15 minutes, per home")
+        show(fig, key="cw")
+        m = st.columns(3)
+        mae_n, mae_v = (y - w[f"normal_{n}"]).abs().mean(), (y - w[f"vb_{n}"]).abs().mean()
+        m[0].metric("Normal forecast MAE (this week)", f"{mae_n:.3f} kW")
+        m[1].metric("Joint virtual battery MAE", f"{mae_v:.3f} kW", f"{100 * (mae_v / mae_n - 1):+.0f} %", delta_color="inverse")
+        m[2].metric("Herd swing (max − min)", f"{w[f'herd_{n}'].max() - w[f'herd_{n}'].min():.2f} kW/home")
+
+    st.subheader("What the model learned")
+    mix = D.csv("study_c/learned_mix.csv", index_col=0)
+    if mix is not None:
+        col = stage
+        cur = ["cheapest_n", "threshold", "staggered"]
+        fig = go.Figure()
+        fig.add_trace(go.Bar(x=cur, y=[mix.loc[f"true {c}", col] for c in cur], name="True batteries",
+                             marker=dict(color=VIOLET, cornerradius=4)))
+        fig.add_trace(go.Bar(x=cur, y=[mix.loc[c, col] for c in cur], name="Learned count",
+                             marker=dict(color=BLUE, cornerradius=4)))
+        fig.update_layout(title=f"Learned vs true batteries per behaviour curve – {C_STAGE[stage]}",
+                          yaxis_title="batteries", barmode="group", height=380)
+        show(fig, mix.reset_index().rename(columns={"index": "curve"}), key="cmix")
+    takeaway("Without the price layer, the normal forecast trained on herd-contaminated meters absorbs part of "
+             "the herd and degrades. Learning both together recovers 79–84 % of the herd's cost; adding boosting "
+             "on top reaches 85–90 %. On the real feeders alone (placebo) the joint model costs nothing.")
+
+
+# ------------------------------------------------------------------------------------------ Study D
+def study_d():
+    header("Study D: a herd the model has never seen",
+           "The herd is rebuilt with different software logic (evcc-style batteries, an optimiser, three kinds of "
+           "car charging) and random settings per device. The model's library was written without looking at it. "
+           "This measures the ‘home advantage’ of Study C.", ["Foreign logic", "Held-out families", "Ceiling & bound"])
+    w = D.wide("study_d/library_results.csv")
+    if w is None:
+        return _missing("study_d/library_results.csv")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        f = w[(w.test == "foreign_herd") & w.forecaster.ne("Normal forecast (no prices)")].sort_values("pct", ascending=False)
+        show(hbar(f, "forecaster", "pct", "Foreign herd: herd cost removed", "%", fmt=".0f"),
+             f[["forecaster", "mae", "pct"]].round(4), key="dfh")
+    with c2:
+        ladder = w[(w.forecaster == "Joint VB, fleet library") &
+                   w.test.isin(["design_default", "design_grid", "foreign_herd", "ceiling_true_ranges", "bound_expected_herd"])]
+        ladder = ladder.set_index("test").loc[["design_default", "design_grid", "foreign_herd",
+                                               "ceiling_true_ranges", "bound_expected_herd"]].reset_index()
+        ladder["test_label"] = ["Library: default settings only", "Library: settings grid", "Fleet library (used)",
+                                "Method ceiling: true setting ranges", "Predictability bound: expected herd"]
+        show(hbar(ladder, "test_label", "pct", "How far can this method go?", "% herd cost removed (foreign herd)",
+                  fmt=".0f", colors=["#9cc3ef", "#6aa4e7", BLUE, "#1a5aa3", AQUA]),
+             ladder[["test_label", "mae", "pct"]].round(4), key="dl")
+
+    h = w[w.test.str.startswith("heldout") & (w.forecaster == "Joint VB, fleet library")].sort_values("pct", ascending=False)
+    show(hbar(h, "test_label", "pct", "Robustness: one software family removed from the library at a time",
+              "% herd cost removed (foreign herd)", fmt=".0f", colors=[BLUE] * len(h), ref=58.9, ref_name="full library"),
+         h[["test_label", "mae", "pct"]].round(4), key="dho")
+    takeaway("The original three curves catch only 8 % of an unfamiliar herd. A fleet library (each family "
+             "averaged over 60 simulated devices with random settings) reaches 59 %; the method's own ceiling (library drawn from the true setting ranges) is 68 %, and "
+             "no day-ahead forecast can beat 78 % because individual devices behave randomly.")
+
+    st.subheader("Foreign herd: a week up close")
+    s = D.series("d_series.csv.gz")
+    if s is None:
+        _missing("outputs/dashboard/d_series.csv.gz")
+    else:
+        lo, hi = s.index[0].date() + dt.timedelta(days=60), s.index[-1].date() - dt.timedelta(days=7)
+        start = st.slider("Week starting ", min_value=lo, max_value=hi, value=dt.date(2024, 6, 10), format="DD MMM YYYY")
+        ww = s.loc[str(start):str(start + dt.timedelta(days=6))]
+        y = ww.real_load + ww.herd
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.68, 0.32], vertical_spacing=0.06)
+        _line(fig, ww.index, y, "Measured load (real + herd)", INK, 1.6, row=1, col=1)
+        _line(fig, ww.index, ww.normal, "Normal forecast (no prices)", GREY, 2, row=1, col=1)
+        _line(fig, ww.index, ww.vb_3_curves, "Joint VB, original 3 curves", "#9cc3ef", 2, row=1, col=1)
+        _line(fig, ww.index, ww.vb_settings_library, "Joint VB, settings library", BLUE, 2, row=1, col=1)
+        _line(fig, ww.index, ww.herd, "Foreign herd", VIOLET, 1.8, row=2, col=1)
+        fig.update_yaxes(title_text="kW per home", row=1, col=1)
+        fig.update_yaxes(title_text="herd, kW/home", row=2, col=1)
+        fig.update_layout(height=560, hovermode="x unified", title="Load and forecasts, 15 minutes, per home")
+        show(fig, key="dw")
+
+    st.subheader("What the model believes is out there")
+    cnt = D.csv("dashboard/d_counts_daily.csv", index_col=0)
+    if cnt is None:
+        _missing("outputs/dashboard/d_counts_daily.csv")
+    else:
+        cnt.index = pd.to_datetime(cnt.index)
+        cnt = cnt.loc[cnt.sum(axis=1) > 0]
+        order = ["evcc battery", "optimiser (EMHASS-style)", "car: cheapest plan", "car: continuous plan",
+                 "car: price limit", "original curves"]
+        colors = [BLUE, ORANGE, AQUA, YELLOW, VIOLET, GREY]
+        fig = go.Figure()
+        for fam, color in zip([o for o in order if o in cnt.columns], colors):
+            fig.add_trace(go.Scatter(x=cnt.index, y=cnt[fam].rolling(7, min_periods=1).mean(), name=fam, stackgroup="one",
+                                     mode="lines", line=dict(width=0.5, color="white"), fillcolor=color,
+                                     hovertemplate="%{y:.0f}<extra>" + fam + "</extra>"))
+        fig.add_hline(y=371, line=dict(color=INK2, dash="dot"), annotation_text="371 devices in the herd",
+                      annotation_font_color=INK2)
+        fig.update_layout(title="Learned device counts per software family (7-day mean, settings library)",
+                          yaxis_title="equivalent devices", hovermode="x unified", height=440)
+        show(fig, cnt.reset_index().rename(columns={"index": "day"}), key="dcnt")
+        st.caption("Counts are ‘equivalent devices’: cars plug in on about 70 % of days and the model sees the "
+                   "average, so the total sits below the 371 physical devices.")
+
+
+# ------------------------------------------------------------------------------------------ Study E
+E_STEPS = [  # file, column of the step, label, what changed
+    ("study_e/settings_results.csv", "baseline: joint VB, fleet library", "Baseline: fleet library", "Study D model"),
+    ("study_e/settings_results.csv", "step settings: joint VB, settings library", "Settings library", "21 curves spanning setting ranges"),
+    ("study_e/gating_results.csv", "step gating: hybrid B, boosted only with a herd", "Gated boosting", "boost only when a herd is detected"),
+    ("study_e/daytype_results.csv", "step daytype: joint VB, daytype library", "Day-type library", "weekday / weekend curves"),
+    ("study_e/kalman_results.csv", "step kalman: joint VB, forgetting tau 21 d", "Forgetting (21 d)", "Kalman-like exponential forgetting"),
+    ("study_e/combined_results.csv", "combined: settings library + gated boosting", "Combined", "settings library + gated boosting"),
+]
+
+
+def study_e():
+    header("Study E: independent improvement steps",
+           "Each step changes one thing against the same baseline and the same tests, so the gains can be "
+           "compared. Nothing was tuned on the test it is scored on.", ["Ablation ledger", "Adaptation speed"])
+    rows = []
+    for rel, col, label, what in E_STEPS:
+        d = D.csv(rel, index_col=0)
+        if d is None or col not in d.columns:
+            continue
+        pc = f"{col} | herd cost removed %"
+        rows.append({"step": label, "change": what, "placebo MAE": d.loc["placebo", col],
+                     "own herd %": d.loc["own_herd", pc], "foreign herd %": d.loc["foreign_herd", pc]})
+    if not rows:
+        return _missing("study_e/*_results.csv")
+    L = pd.DataFrame(rows)
+    fig = go.Figure()
+    for col, color in [("own herd %", VIOLET), ("foreign herd %", BLUE)]:
+        fig.add_trace(go.Bar(y=L.step[::-1], x=L[col][::-1], name=col.replace(" %", ""), orientation="h",
+                             marker=dict(color=color, cornerradius=4), text=L[col][::-1].map("{:.0f}".format),
+                             textposition="outside", textfont=dict(color=INK2), cliponaxis=False,
+                             hovertemplate="%{y}<br>%{x:.1f} %<extra>" + col + "</extra>"))
+    fig.update_layout(title="Herd cost removed per step", xaxis_title="%", barmode="group", height=470)
+    show(fig, L.round(4), key="el")
+    c = st.columns(3)
+    kpi(c[0], "Biggest single gain", "+9.5 pts", "settings library on the foreign herd (58.9 → 68.3 %)", BLUE)
+    kpi(c[1], "Placebo repaired", "0.0442 → 0.0427", "gating stops boosting from hurting a herd-free portfolio", YELLOW)
+    kpi(c[2], "No gain", "day type, forgetting", "kept out of the recommended model", GREY)
+
+    st.subheader("How fast does each model adapt when a herd appears overnight?")
+    k = D.csv("study_e/kalman_details.csv", index_col=0)
+    j = D.csv("dashboard/e_jump_daily.csv")
+    if j is not None:
+        fig = go.Figure()
+        for col in [c for c in j.columns if c not in ("day_index", "days_after_change")]:
+            x = j[(j.days_after_change >= -30) & (j.days_after_change <= 240)]
+            _line(fig, x.days_after_change, x[col].rolling(7, min_periods=1).mean(), col, role_color(col))
+        fig.add_vline(x=0, line=dict(color=INK2, dash="dot"), annotation_text="herd switches on", annotation_font_color=INK2)
+        fig.update_layout(title="Daily error, 7-day mean, foreign herd switched on at day 0",
+                          xaxis_title="days after the herd appears", yaxis_title="MAE, kW per home", hovermode="x unified")
+        show(fig, j.round(4), key="ej")
+    else:
+        st.caption("Daily curve: run `python scripts/build_dashboard_data.py --part e_jump`. Window summary below.")
+    if k is not None:
+        kk = k.reset_index()
+        kk[["forecaster", "window"]] = kk.iloc[:, 0].str.split(" \\| ", n=1, expand=True)
+        kk["forecaster"] = kk.forecaster.map(D.short)
+        wins = list(dict.fromkeys(kk.window))
+        fig = go.Figure()
+        for f_ in kk.forecaster.unique():
+            x = kk[kk.forecaster == f_].set_index("window").loc[wins]
+            fig.add_trace(go.Scatter(x=[w_.replace(" after change", "") for w_ in wins], y=x.foreign_jump, name=f_,
+                                     mode="lines+markers", marker=dict(size=9),
+                                     line=dict(color=role_color(f_), width=2,
+                                               dash="dot" if "forgetting" in f_ else None)))
+        fig.update_layout(title="Error in fixed windows after the jump (foreign herd)", xaxis_title="window",
+                          yaxis_title="MAE, kW per home")
+        show(fig, kk.drop(columns=kk.columns[0]).round(4), key="ek")
+    takeaway("Against the normal forecast, the virtual battery is level in week 1 (−2 %) and pulls ahead to "
+             "−16 to −21 % once three weeks of D−2 data have arrived. Generic boosting is 17 % worse in the first "
+             "week and settles at only −5 %. Fast forgetting makes the first week worse, not better.")
+
+
+# ------------------------------------------------------------------------------------------ Study F
+F_METRIC = {
+    "eur_exposure | saving per steered device": ("Exposure saved", "|error| × |reBAP − day-ahead|: what is at risk, sign-free. The robust measure."),
+    "eur_100k_herd | saving per steered device": ("Counterfactual: 100k-device national herd", "reBAP recomputed as if 100,000 devices herded nationally (historical NRV→reBAP relation)."),
+    "eur_hist_rebap | saving per steered device": ("Signed, at historical reBAP", "Actual settlement at the real reBAP. Sign luck can favour a worse forecast."),
+}
+F_HERD = {"own80": "Own herd, 80 batteries", "own371": "Own herd, 371 devices", "foreign371": "Foreign herd, 371 devices"}
+
+
+def study_f():
+    header("Study F: what is it worth in euros?",
+           "Real FeederBW load shifted by 104 weeks onto October 2025 – October 2026 (weekdays aligned), the herd "
+           "simulated on the real 15-minute day-ahead prices of those days, settled at the real reBAP. "
+           "reBAP is one national price, so a regional portfolio is a price-taker: its error is what is priced.",
+           ["Real reBAP 2025–26", "15-minute prices", "Per steered device and year"])
+    r = D.csv("study_f/results.csv")
+    if r is None:
+        return _missing("study_f/results.csv")
+    metric = st.segmented_control("Measure", list(F_METRIC), format_func=lambda m: F_METRIC[m][0],
+                                  default=list(F_METRIC)[0]) or list(F_METRIC)[0]
+    st.caption(F_METRIC[metric][1])
+    x = r[r.forecast != "normal forecast only (no prices)"].copy()
+    x["forecaster"] = x.forecast.map(D.short)
+    fig = go.Figure()
+    for f_ in x.forecaster.unique():
+        d = x[x.forecaster == f_]
+        fig.add_trace(go.Bar(x=d.herd.map(F_HERD), y=d[metric], name=f_, marker=dict(color=role_color(f_), cornerradius=4),
+                             text=d[metric].map("{:.0f} €".format), textposition="outside", textfont=dict(color=INK2),
+                             cliponaxis=False, hovertemplate="%{x}<br>%{y:.0f} €<extra>" + f_ + "</extra>"))
+    fig.add_hline(y=0, line=dict(color=INK2, width=1))
+    fig.update_layout(title="Saving vs the normal forecast, € per steered device and year", barmode="group",
+                      yaxis_title="€ per steered device and year", height=470)
+    show(fig, r.round(3), key="fe")
+    c = st.columns(3)
+    kpi(c[0], "Own 80 batteries", "≈100 €", "exposure saved per battery and year (oracle 120 €)", BLUE)
+    kpi(c[1], "Own 371 devices", "≈161 €", "per device and year (oracle 201 €)", BLUE)
+    kpi(c[2], "Foreign herd", "≈29 €", "per device and year: unfamiliar logic is worth much less", GREY)
+    takeaway("The saving per device is real but modest at today's reBAP. Signed euros at historical reBAP are "
+             "noisy (−11 € at 80 batteries) because a wrong forecast is sometimes paid by luck of sign; the "
+             "exposure is the number a risk manager would use. Gated boosting hurts a small herd (MAE 0.052).")
+
+
+# ------------------------------------------------------------------------------------------ plausibility
+def plausibility():
+    header("Are the herd sizes plausible?",
+           "Scenarios per 1,238 homes compared with published German figures (checked 11 December 2026).",
+           ["Step 12"])
+    sc = pd.DataFrame({"scenario": ["Headroom (average active)", "Existing batteries", "Foreign herd: cars", "30 % stress test"],
+                       "share": [3.6, 6.5, 12.0, 30.0]})
+    show(hbar(sc, "scenario", "share", "Steered devices in our scenarios", "% of homes", fmt=".1f",
+              colors=["#9cc3ef", BLUE, "#6aa4e7", "#1a5aa3"], ref=7.0, ref_name="home batteries / all households ≈ 7 %"),
+         key="pl")
+    st.dataframe(pd.DataFrame([
+        ["Battery storage units in operation, end Sep 2026", "≈2.8 million (99 % home storage, 33.7 GWh)", "Energy-Charts / MaStR"],
+        ["New home batteries Jan–Sep 2026", "≈303,000", "BSW-Solar"],
+        ["Battery-electric cars, 1 Jan 2026", "2,034,260 (4.1 % of cars)", "KBA"],
+        ["Smart meters (iMSys), 30 Jun 2026", "3,172,579 of 54.1 M metering points (5.9 %)", "Bundesnetzagentur"],
+        ["Households with a dynamic tariff", "about 1 in 15 (May 2026)", "Tibber via pv-magazine"],
+        ["Largest home VPP (1KOMMA5° Heartbeat)", "1 GW shiftable (May 2026)", "1KOMMA5°"],
+    ], columns=["Published figure (Germany)", "Value", "Source"]), hide_index=True, use_container_width=True)
+    takeaway("44–80 steered batteries per 1,238 homes is realistic for an ordinary supplier within 1–3 years. "
+             "The 30 % scenarios are stress tests: realistic today only for dynamic-tariff specialists, whose "
+             "customers almost all have smart meters, batteries and EVs.")
+
+
+# ------------------------------------------------------------------------------------------ methods
+def methods():
+    header("Methods & limitations", "How the numbers were produced and where they stop.")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.subheader("Method")
+        st.markdown(
+            "- **Walk-forward, daily refit.** Each day is forecast with a model fitted on the previous 56 days "
+            "of meter data, available two days late (D−2), as for a real supplier.\n"
+            "- **Normal forecast:** ridge on 288 calendar × day-type columns, solar forecast × hour, heating degrees.\n"
+            "- **Virtual fleet battery:** behaviour curves computed from the public day-ahead prices "
+            "(battery and car software, settings drawn over plausible ranges). Curves are causal: a car's evening "
+            "plan uses only prices known at that time.\n"
+            "- **Joint fit:** one regression with the normal columns and the curves; curve weights constrained ≥ 0 "
+            "(active set), so they read as device counts.\n"
+            "- **Scoring:** MAE in kW per home; *herd cost removed* = share of the extra error the herd adds to the "
+            "normal forecast that a model takes away (oracle = 100 %).\n"
+            "- **Guards:** placebo (no herd), held-out software families, foreign herd, method ceiling and "
+            "predictability bound, no-look-ahead unit tests.")
+        st.subheader("Data")
+        st.markdown(
+            "- FeederBW (Zenodo): 26 low-voltage feeders, 1,238 homes, 15 min, Apr 2023 – Mar 2025; weather included.\n"
+            "- SMARD: day-ahead prices DE-LU (hourly 2023–25, 15-minute from Oct 2025), solar forecast.\n"
+            "- netztransparenz: reBAP and NRV-Saldo 2019–2026.")
+    with c2:
+        st.subheader("Limitations")
+        st.markdown(
+            "- **The herd is simulated.** No price-steered herd exists in public data yet; household load, solar, "
+            "noise and existing batteries are real.\n"
+            "- **Home advantage.** The library and the simulated herd come from the same author; Study D's foreign "
+            "herd and held-out families measure how much this matters.\n"
+            "- **Hourly prices in 2023–25** make the herd in Studies C–E blockier than in today's 15-minute "
+            "market; Study F uses real 15-minute prices.\n"
+            "- **Euros.** Signed euros at historical reBAP can favour a worse forecast by luck of sign; exposure "
+            "and the national-herd counterfactual are the robust comparisons.\n"
+            "- **Normal forecast** uses the actual temperature of the day; with yesterday's temperature its error "
+            "is 12 % higher.")
+        st.subheader("Reproduce")
+        st.code("python scripts/study_c_real_feeders.py\npython scripts/study_d_library.py\n"
+                "python scripts/study_e_improvements.py --step combined\npython scripts/study_f_euros.py\n"
+                "python scripts/build_dashboard_data.py\nstreamlit run dashboard/app.py", language="bash")

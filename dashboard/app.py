@@ -1,0 +1,48 @@
+"""Forecasting Price-Reactive Household Fleets: interactive results dashboard.
+
+Run from the repository root:
+    pip install -r requirements.txt -r requirements-dashboard.txt
+    python scripts/build_dashboard_data.py      # once: 15-minute series for the interactive charts
+    streamlit run dashboard/app.py
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import streamlit as st  # noqa: E402
+
+st.set_page_config(page_title="Price-Reactive Household Fleets", page_icon="⚡", layout="wide")
+
+import pages_content as pc  # noqa: E402
+from theme import setup_page  # noqa: E402
+
+setup_page()
+
+nav = st.navigation({
+    "Project": [
+        st.Page(pc.overview, title="Overview", icon=":material/space_dashboard:", url_path="overview", default=True),
+        st.Page(pc.market, title="Market context", icon=":material/bolt:", url_path="market"),
+    ],
+    "Studies": [
+        st.Page(pc.synthetic, title="A & B: synthetic homes", icon=":material/science:", url_path="studies-a-b"),
+        st.Page(pc.realcheck, title="Real-data check", icon=":material/query_stats:", url_path="real-data-check"),
+        st.Page(pc.study_c, title="C: real feeders", icon=":material/home:", url_path="study-c"),
+        st.Page(pc.study_d, title="D: foreign herd", icon=":material/groups:", url_path="study-d"),
+        st.Page(pc.study_e, title="E: improvements", icon=":material/trending_up:", url_path="study-e"),
+        st.Page(pc.study_f, title="F: euros at real reBAP", icon=":material/euro:", url_path="study-f"),
+    ],
+    "Context": [
+        st.Page(pc.plausibility, title="Are the herd sizes plausible?", icon=":material/fact_check:", url_path="plausibility"),
+        st.Page(pc.methods, title="Methods & limitations", icon=":material/menu_book:", url_path="methods"),
+    ],
+})
+
+with st.sidebar:
+    st.markdown("**Forecasting Price-Reactive Household Fleets**")
+    st.caption("DSR capstone · real FeederBW load 2023–25, real SMARD prices, real reBAP 2025–26. "
+               "The price-steered herd is simulated.")
+
+nav.run()

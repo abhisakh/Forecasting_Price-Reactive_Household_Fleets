@@ -448,7 +448,7 @@ Reading (my calculation, rounded):
   ordinary supplier within 1–3 years; the 30 % scenarios are stress tests, realistic today only for
   dynamic-tariff specialists. Results should be quoted with that label.
 
-## Step 13 – Study F: the improvement in euros at the real 2025–26 reBAP (`study_f_euros.py`, workspace preview 11 Dec 2026)
+## Step 13 – Study F: the improvement in euros at the real 2025–26 reBAP (`study_f_euros.py`, Mac run 11 Dec 2026)
 Real FeederBW load shifted by 104 weeks onto Oct 2025 – Oct 2026 (weekdays aligned; 38,020
 quarter-hours with reBAP); herd simulated on the REAL 15-minute day-ahead prices of those days;
 errors settled at the REAL reBAP. reBAP is one price for all of Germany (every balancing group,
@@ -456,7 +456,7 @@ any region, settles at the same value per quarter-hour), so settling a Baden-Wü
 it is legitimate. What is synthetic is the TIMING of the household base-load errors relative to
 reBAP (the load is from 2023–25); the herd's errors are driven by the real 2025–26 prices and so
 line up with reBAP as they would in reality. The savings (normal forecast minus model) come almost
-entirely from the herd part. Gated boosting follows on the Mac.
+entirely from the herd part. Full table: `outputs/study_f/results.csv`.
 
 EUR per steered device per year, saving of the recommended model (settings library) vs the normal
 forecast; in brackets the oracle (herd known exactly):
@@ -476,6 +476,12 @@ forecast; in brackets the oracle (herd known exactly):
   windfall disappears once the herd is large enough to move reBAP: with a national herd of
   100,000 devices, half unplanned, the better forecast saves ~16 € per device per year (Step 2's
   break-even logic). The business case therefore rests on the herd's growth, as argued before.
+- **Gated boosting on top** (Mac run): helps only with the large own herd (exposure saving 166 € vs
+  161 € per device), and hurts with the 80-battery herd (MAE 0.052 vs 0.048; exposure saving 74 €
+  vs 100 €) and slightly with the foreign herd (25 € vs 29 €). Its signed-euro columns look better
+  (e.g. +35 € per device in the 100k-herd column for own80) while its error is larger: luck of sign,
+  which is why exposure is the comparison to quote. The settings library alone stays the
+  recommended model.
 - **Foreign herd:** the euro gain is much smaller (29 € exposure per device), mainly because its
   cars only add load at night when spreads are moderate; the ranking matches the MAE results.
 

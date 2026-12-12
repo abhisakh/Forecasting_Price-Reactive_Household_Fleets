@@ -7,3 +7,9 @@ __pycache__/
 # because it is the evidence behind every number in the findings file
 data/raw/*
 !data/raw/.gitkeep
+
+# the dashboard's re-render of that evidence: 3 MB of 15-minute series, rebuilt
+# by scripts/build_dashboard_data.py. It is a view of the outputs, not new
+# evidence, so it is not tracked -- the dashboard says so on the page when the
+# file is missing.
+outputs/dashboard/

@@ -48,11 +48,11 @@ Conversion to 15 min: `python scripts/feederbw_prepare.py` (Mac, needs pyarrow) 
   battery per home (57, 45, 71, 46, 53). Next best: 121-160 (375 kW), 081-120 (353 kW).
 - Reading the measurements needs `pip install pyarrow` (parquet).
 
-## Planned use
-1. **Study C:** replace the simulated household + noise in Study B with the sum of the
+## Use (done)
+1. **Study C** (and D–F): replace the simulated household + noise in Study B with the sum of the
    selected real feeders; PV is measured inside the feeders; the simulated battery fleet is
    added on top.
-2. **Real price-response check:** do feeders with more battery/EV kW per home show any
+2. **Real price-response check** (Step 8 in the findings): do feeders with more battery/EV kW per home show any
    response to the (hourly, 2023–25) day-ahead price, compared with feeders that have few?
    Needs hourly DE-LU day-ahead prices for Apr 2023 – Mar 2025.
    Also group feeders by EV-charger kW per home: in 2023–25 dynamic-tariff EV charging was the
