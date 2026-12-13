@@ -10,7 +10,7 @@ SMARD PV/load forecasts and actuals), 1 Oct 2025 – 31 Oct 2026 unless stated; 
 the 366 days from 31 Oct 2025 (first 30 days are warm-up); EUR per battery/home per year,
 positive = cost to the supplier.
 
-**Two rules for numbers in the write-ups.** A figure quoted in
+**Three rules for numbers in the write-ups.** A figure quoted in
 [`outputs/first_estimate_findings.md`](../outputs/first_estimate_findings.md) or the README must
 come from the artifact it names, and `tests/test_docs_consistency.py` checks the tables cell by
 cell. This is not bureaucracy: the Step 9 table once sat one run behind
@@ -26,6 +26,15 @@ and require day D's forecast not to move. The sibling project
 `Trading_Battery_Fleet_Flexibility` had exactly that defect (a previous quarter-hour's price
 and "today's price vs yesterday's mean" among the features) and its MAE fell from 21.81 to 7.48
 EUR/MWh once the leak was removed.
+
+**The dashboard's numbers are pinned too.** It hardcodes its prose -- the KPI tiles and the
+takeaway sentences -- so it can drift from the CSVs it sits next to, and it did: it carried the
+same stale "85-90 %" that the findings file carried, both inherited from the table that was one
+run behind its own artifact. `tests/test_dashboard_consistency.py` checks every figure it prints
+against the artifact, and `tests/test_dashboard_pages.py` renders all ten pages and fails if one
+raises or renders nothing. The dashboard also builds its series with the studies' own functions
+(`realstudy.price_layer`, `realstudy.joint_forecast`, `realstudy.normal_forecast`), so it cannot
+compute a result differently from the study that produced it.
 
 ## Forecaster studies (the core of the project)
 

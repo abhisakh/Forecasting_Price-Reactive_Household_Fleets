@@ -50,6 +50,12 @@ Code: `dashboard/app.py` (navigation), `dashboard/pages_content.py` (one functio
 `dashboard/theme.py` (colours by role: grey = normal forecast, blue = virtual battery, orange =
 generic ML, yellow = hybrid, aqua = oracle, violet = herd), `dashboard/data.py` (cached loaders).
 
+The dashboard is checked like the rest of the repo: `tests/test_dashboard_consistency.py` pins
+every number it prints (KPI tiles and takeaways) to the artifact behind it, and
+`tests/test_dashboard_pages.py` renders all ten pages and fails if one raises or renders
+nothing. `python scripts/check_dashboard_pages.py` runs the same check and prints what each page
+produced.
+
 ## The studies
 | Study | Question | Script | Output |
 |---|---|---|---|
