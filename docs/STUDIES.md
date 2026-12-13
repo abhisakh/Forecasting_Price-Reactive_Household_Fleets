@@ -10,6 +10,23 @@ SMARD PV/load forecasts and actuals), 1 Oct 2025 – 31 Oct 2026 unless stated; 
 the 366 days from 31 Oct 2025 (first 30 days are warm-up); EUR per battery/home per year,
 positive = cost to the supplier.
 
+**Two rules for numbers in the write-ups.** A figure quoted in
+[`outputs/first_estimate_findings.md`](../outputs/first_estimate_findings.md) or the README must
+come from the artifact it names, and `tests/test_docs_consistency.py` checks the tables cell by
+cell. This is not bureaucracy: the Step 9 table once sat one run behind
+`outputs/study_c/results.csv` (16 of 40 cells) because a commit updated the CSV and not the
+table, and the drift was invisible because the surrounding prose was self-consistent with the
+old run. Regenerate the table from the CSV rather than retyping it.
+
+**A truncation test cannot see a same-day look-ahead.** The six no-look-ahead tests in
+`tests/test_core.py` cut the series at day D and require the EARLIER forecasts to be unchanged;
+that pattern cannot detect a feature that uses day D's own data, because removing the data after
+D leaves D intact. `tests/test_same_day_lookahead.py` closes it: change day D's realised load
+and require day D's forecast not to move. The sibling project
+`Trading_Battery_Fleet_Flexibility` had exactly that defect (a previous quarter-hour's price
+and "today's price vs yesterday's mean" among the features) and its MAE fell from 21.81 to 7.48
+EUR/MWh once the leak was removed.
+
 ## Forecaster studies (the core of the project)
 
 Shared machinery: `src/fleetcast/evaluation.py` (load data, run forecasters, score, held-out
