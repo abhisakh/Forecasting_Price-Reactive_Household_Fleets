@@ -19,12 +19,12 @@ DSR capstone, Nov 2026 – Jan 2027.
 | Question | Answer | Where |
 |---|---|---|
 | Was there a price-following herd before the reform? | No measurable one in 1,238 real homes (2023–25) | Step 8 |
-| What does ignoring a herd cost on real load? | +43 % forecast error with the streets' own batteries on price mode; ×4 with 30 % of homes | Study C |
-| How much does the add-on recover? | 85–90 % of that extra error (joint model on real feeders) | Study C |
-| Does it invent a herd where there is none? | No: placebo on real feeders unchanged (0.0425 vs 0.0426 kW/home) | Study C |
+| What does ignoring a herd cost on real load? | +43 % forecast error with the streets' own batteries on price mode; ×4.3 with 30 % of homes | Study C |
+| How much does the add-on recover? | 85–93 % of that extra error (joint hybrid B on real feeders); 79–84 % with the plain joint virtual battery | Study C |
+| Does it invent a herd where there is none? | The joint virtual battery does not (0.0425 vs 0.0426 kW/home); **7 of 12 forecasters are worse than doing nothing** (up to +33 %), so boosted models must stay gated | Study C |
 | Does it handle software it was not built for? | Original 3 curves: 7 %; behaviour library learning the settings: **68 %**, the method ceiling (bound 78 %) | Studies D, E |
 | How fast does it adapt to a new herd? | Within 2–3 weeks; generic gradient boosting barely helps even after months | Study E |
-| What is it worth? | ≈100 € less money at stake per steered battery per year at the real 2025–26 reBAP | Study F |
+| What is it worth? | ≈100 € less money **at stake** per steered battery per year at the real 2025–26 reBAP (exposure; signed euros are negative at today's reBAP) | Study F |
 | Are the herd sizes realistic? | 3–7 % of homes: within 1–3 years for any supplier; 30 %: stress test | Step 12 |
 
 Recommended model: the supplier's normal regression extended by the **settings library**

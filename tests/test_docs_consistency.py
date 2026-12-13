@@ -1,0 +1,275 @@
+"""The numbers in the write-ups must match the artifacts that produced them.
+
+`outputs/first_estimate_findings.md` and `README.md` quote Study C's table of
+13 forecasters x 4 stages. The table was once hand-written and drifted one run
+behind `outputs/study_c/results.csv`: 16 of its 40 scenario cells disagreed
+with the file it names as its source, and the prose was self-consistent with
+the OLD numbers, so the error was invisible on the page.
+
+These tests parse the doc's tables and check every cell against the CSV. A
+study re-run that moves a number now fails here instead of in a reader's head.
+
+It is not a full prose check. It verifies that each quoted figure appears in
+the document AND agrees with the artifact.
+
+Run: python -m pytest tests -q
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+FINDINGS = ROOT / "outputs" / "first_estimate_findings.md"
+README = ROOT / "README.md"
+RESULTS_C = ROOT / "outputs" / "study_c" / "results.csv"
+RESULTS_D = ROOT / "outputs" / "study_d" / "results.csv"
+RESULTS_F = ROOT / "outputs" / "study_f" / "results.csv"
+
+
+def _section(text: str, title: str, nxt: str) -> str:
+    a = text.index(title)
+    b = text.index(nxt, a)
+    return text[a:b]
+
+
+def _num(cell: str) -> float | None:
+    """Parse a markdown cell that may be bold and may carry a % sign."""
+    cell = cell.replace("**", "").replace("−", "-").replace("%", "").strip()
+    try:
+        return float(cell)
+    except ValueError:
+        return None
+
+
+def _doc_has(text: str, value: float, places: int = 0) -> bool:
+    """Is this number written in the document?
+
+    The document is not uniform about separators: the tables use a space as
+    the thousands separator, the prose a comma.
+    """
+    plain = f"{value:,.{places}f}"
+    for candidate in (plain, plain.replace(",", " ")):
+        if candidate in text:
+            return True
+    return False
+
+
+@pytest.fixture(scope="module")
+def findings() -> str:
+    return FINDINGS.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def readme() -> str:
+    return README.read_text(encoding="utf-8")
+
+
+def test_the_artifacts_exist():
+    """Every study the write-ups cite must have produced its output."""
+    for path in (RESULTS_C, RESULTS_D, RESULTS_F):
+        assert path.exists(), f"{path.name} is missing: re-run the study"
+
+
+def test_study_c_table_matches_the_artifact(findings):
+    """Every cell of the Step 9 table must equal the CSV it names."""
+    section = _section(findings, "## Step 9", "## Step 10")
+    df = pd.read_csv(RESULTS_C)
+
+    label_to_forecast = {
+        "normal forecast (no prices)": "normal forecast only (no prices)",
+        "residual: ridge price features": "residual: ridge (price features)",
+        "residual: gradient boosting": "residual: gradient boosting (price features)",
+        "residual: virtual battery": "residual: virtual battery",
+        "residual: hybrid A (curves only)": "residual: hybrid A: VB + GBM on curves only",
+        "residual: hybrid B": "residual: hybrid B: VB + GBM on curves + raw features",
+        "joint: normal + ridge price features": "joint: normal + ridge price features",
+        "normal + GBM on raw price features": "normal + GBM on raw price features",
+        "joint: normal + virtual battery": "joint: normal + virtual battery",
+        "joint VB + GBM (hybrid B)": "joint VB + GBM on curves + raw features (hybrid B)",
+        "oracle (herd known)": "oracle (herd known exactly)",
+    }
+    stages = ["stage1_real_only", "stage2_existing",
+              "stage2_existing_headroom", "stage2_growth30"]
+
+    checked = 0
+    for row in re.findall(r"^\|(.+?)\|\s*$", section, flags=re.M):
+        cells = [c.strip() for c in row.split("|")]
+        if len(cells) < 8:
+            continue
+        label = cells[0].replace("**", "").strip()
+        if label not in label_to_forecast:
+            continue
+        forecast = label_to_forecast[label]
+        # | label | real | +80 | removed% | +44 | removed% | +371 | removed% |
+        doc_maes = [_num(cells[1]), _num(cells[2]), _num(cells[4]), _num(cells[6])]
+        doc_pcts = [None, _num(cells[3]), _num(cells[5]), _num(cells[7])]
+        for i, stage in enumerate(stages):
+            sub = df[(df.stage == stage) & (df.forecast == forecast)]
+            assert not sub.empty, f"{label}: no row for {stage}"
+            row_csv = sub.iloc[0]
+            checked += 1
+            if doc_maes[i] is not None:
+                assert abs(doc_maes[i] - row_csv.mae_kw_per_home) <= 5e-5, (
+                    f"{label} / {stage}: the doc says MAE {doc_maes[i]:.4f}, the "
+                    f"artifact says {row_csv.mae_kw_per_home:.4f}")
+            if doc_pcts[i] is not None and pd.notna(row_csv.pct_of_herd_cost_removed):
+                assert abs(doc_pcts[i] - row_csv.pct_of_herd_cost_removed) <= 1.0, (
+                    f"{label} / {stage}: the doc says {doc_pcts[i]:.0f} % removed, "
+                    f"the artifact says {row_csv.pct_of_herd_cost_removed:.2f} %")
+
+    assert checked >= 40, f"only {checked} cells checked; the parser found too few"
+
+
+def test_study_c_prose_numbers_match_the_artifact(findings):
+    """The derived percentages the prose quotes must be the artifact's."""
+    df = pd.read_csv(RESULTS_C)
+
+    def mae(stage: str, forecast: str) -> float:
+        return float(df[(df.stage == stage) &
+                        (df.forecast == forecast)].iloc[0].mae_kw_per_home)
+
+    base = mae("stage1_real_only", "normal forecast only (no prices)")
+    for stage, pct in (("stage2_existing", 43.4), ("stage2_existing_headroom", 21.1)):
+        got = (mae(stage, "normal forecast only (no prices)") / base - 1) * 100
+        assert abs(got - pct) <= 0.2, f"{stage}: {got:.2f} %, the doc says {pct} %"
+    big = mae("stage2_growth30", "normal forecast only (no prices)") / base
+    assert abs(big - 4.31) <= 0.01, f"the large herd gives x{big:.2f}, the doc says x4.31"
+
+    # the placebo: how many forecasters are worse than doing nothing?
+    s1 = df[df.stage == "stage1_real_only"]
+    base_row = s1[s1.forecast == "normal forecast only (no prices)"].iloc[0]
+    non_oracle = s1[s1.forecast != "oracle (herd known exactly)"]
+    worse = non_oracle[non_oracle.mae_kw_per_home > base_row.mae_kw_per_home]
+    assert len(worse) == 7 and len(non_oracle) == 12, (
+        f"{len(worse)} of {len(non_oracle)} forecasters are worse than doing "
+        f"nothing; the doc says 7 of 12")
+    # the joint virtual battery must stay harmless
+    jvb = s1[s1.forecast == "joint: normal + virtual battery"].iloc[0]
+    assert jvb.mae_kw_per_home <= base_row.mae_kw_per_home, (
+        "the joint virtual battery no longer holds up on the placebo")
+
+    # the best model, quoted as a range
+    hb = "joint VB + GBM on curves + raw features (hybrid B)"
+    pcts = [float(df[(df.stage == s) & (df.forecast == hb)]
+                  .iloc[0].pct_of_herd_cost_removed)
+            for s in ("stage2_existing", "stage2_existing_headroom", "stage2_growth30")]
+    assert round(min(pcts)) == 85 and round(max(pcts)) == 93, (
+        f"joint hybrid B removes {min(pcts):.1f}-{max(pcts):.1f} %, the doc says 85-93 %")
+
+
+def test_study_d_and_f_tables_match_their_artifacts(findings):
+    """Steps 10 and 13 are checked the same way, so a re-run cannot drift them."""
+    dfd = pd.read_csv(RESULTS_D)
+    section = _section(findings, "## Step 10", "## Step 11")
+    name_map = {
+        "normal forecast (no prices)": "normal forecast only (no prices)",
+        "residual: average (28 d)": "residual: average (28 d)",
+        "residual: persistence (2 d)": "residual: persistence (2 d)",
+        "residual: ridge price features": "residual: ridge (price features)",
+        "residual: virtual battery": "residual: virtual battery",
+        "residual: gradient boosting (price features)":
+            "residual: gradient boosting (price features)",
+        "residual: hybrid A (curves only)":
+            "residual: hybrid A: VB + GBM on curves only",
+        "residual: hybrid B": "residual: hybrid B: VB + GBM on curves + raw features",
+        "joint: normal + ridge price features": "joint: normal + ridge price features",
+        "normal + GBM on raw price features": "normal + GBM on raw price features",
+        "joint: normal + virtual battery": "joint: normal + virtual battery",
+        "joint VB + GBM (hybrid B)":
+            "joint VB + GBM on curves + raw features (hybrid B)",
+        "oracle (herd known)": "oracle (herd known exactly)",
+    }
+    checked = 0
+    for row in re.findall(r"^\|(.+?)\|\s*$", section, flags=re.M):
+        cells = [c.strip() for c in row.split("|")]
+        if len(cells) < 6:
+            continue
+        label = cells[0].replace("**", "").strip()
+        if label not in name_map:
+            continue
+        forecast = name_map[label]
+        # | forecaster | MAE(80) | herd cost | MAE(371) | herd cost | removed |
+        for col, scenario, is_cost in ((1, "foreign_batteries80", False),
+                                       (2, "foreign_batteries80", True),
+                                       (3, "foreign_mix30", False),
+                                       (4, "foreign_mix30", True)):
+            v = _num(cells[col])
+            if v is None:
+                continue
+            sub = dfd[(dfd.scenario == scenario) & (dfd.forecast == forecast)]
+            if sub.empty:
+                continue
+            row_csv = sub.iloc[0]
+            target = (row_csv.herd_cost_kw_per_home if is_cost
+                      else row_csv.mae_kw_per_home)
+            assert abs(v - target) <= 5e-5, (
+                f"Step 10 / {label} / {scenario} / col {col}: doc {v:.4f}, "
+                f"artifact {target:.4f}")
+            checked += 1
+    assert checked >= 20, f"only {checked} Step 10 cells checked"
+
+    # Study F: the euro claims
+    dff = pd.read_csv(RESULTS_F)
+    rec = dff[dff.forecast == "joint VB, settings library (recommended)"]
+    own80 = rec[rec.herd == "own80"].iloc[0]
+    exposure = own80["eur_exposure | saving per steered device"]
+    signed = own80["eur_hist_rebap | saving per steered device"]
+    assert round(exposure) == 100, f"the exposure saving is {exposure:.2f} €, not 100 €"
+    assert signed < 0, ("the signed euro saving is positive; the doc and the README "
+                         "both say it is negative at today's reBAP")
+
+
+def test_the_readme_claims_match_the_artifacts(readme):
+    """The README's key-results table must agree with the artifacts too."""
+    df = pd.read_csv(RESULTS_C)
+
+    def mae(stage: str, forecast: str) -> float:
+        return float(df[(df.stage == stage) &
+                        (df.forecast == forecast)].iloc[0].mae_kw_per_home)
+
+    base = mae("stage1_real_only", "normal forecast only (no prices)")
+    big = mae("stage2_growth30", "normal forecast only (no prices)") / base
+    # the README writes factors to one decimal ("x4.3"); accept either, so the
+    # test pins the VALUE and not the rounding convention
+    assert (_doc_has(readme, big, 2) or _doc_has(readme, big, 1)), (
+        f"the x{big:.2f} large-herd factor is not in the README")
+    assert _doc_has(readme, base, 4), "the baseline MAE is not in the README"
+
+    hb = "joint VB + GBM on curves + raw features (hybrid B)"
+    pcts = [float(df[(df.stage == s) & (df.forecast == hb)]
+                  .iloc[0].pct_of_herd_cost_removed)
+            for s in ("stage2_existing", "stage2_existing_headroom", "stage2_growth30")]
+    assert _doc_has(readme, min(pcts)), (
+        f"the recovery range {min(pcts):.0f}-{max(pcts):.0f} % is not in the README")
+
+    # the placebo row must not claim the family is safe when it is not
+    s1 = df[df.stage == "stage1_real_only"]
+    base_row = s1[s1.forecast == "normal forecast only (no prices)"].iloc[0]
+    non_oracle = s1[s1.forecast != "oracle (herd known exactly)"]
+    worse = non_oracle[non_oracle.mae_kw_per_home > base_row.mae_kw_per_home]
+    assert len(worse) > 1, (
+        "only one forecaster is worse on the placebo; if that changed, the "
+        "README's placebo row needs rewording")
+    assert "worse than doing nothing" in readme, (
+        "the README must say that some forecasters are worse than doing "
+        "nothing on the placebo, not that the model invents nothing")
+
+
+def test_the_learned_herd_share_is_still_what_the_doc_says(findings):
+    """The '83 % in every scenario' claim must match the learned weights."""
+    lm = pd.read_csv(ROOT / "outputs/study_c/learned_mix.csv", index_col=0)
+    for stage, true in (("stage2_existing", 80.0),
+                         ("stage2_existing_headroom", 44.0),
+                         ("stage2_growth30", 371.0)):
+        learned = lm.loc[["cheapest_n", "threshold", "staggered"], stage].sum()
+        share = learned / true * 100
+        assert 80 <= share <= 86, (
+            f"{stage}: the learned herd is {share:.1f} % of the truth, the doc "
+            f"says 83 %")

@@ -227,37 +227,40 @@ MAE with herd − MAE without herd, same forecaster):
 | Forecaster | Real only | + 80 (existing kW) | removed | + 44 avg. (headroom) | removed | + 371 (30 % of homes) | removed |
 |---|---|---|---|---|---|---|---|
 | normal forecast (no prices) | 0.0426 | 0.0611 | 0 % | 0.0516 | 0 % | 0.1835 | 0 % |
-| residual: ridge price features | 0.0393 | 0.0509 | 38 % | 0.0443 | 44 % | 0.1402 | 28 % |
-| residual: gradient boosting | 0.0458 | 0.0553 | 49 % | 0.0499 | 54 % | 0.1343 | 37 % |
+| residual: ridge price features | 0.0394 | 0.0509 | 38 % | 0.0443 | 44 % | 0.1402 | 28 % |
+| residual: gradient boosting | 0.0458 | 0.0552 | 49 % | 0.0500 | 53 % | 0.1342 | 37 % |
 | residual: virtual battery | 0.0426 | 0.0560 | 27 % | 0.0483 | 36 % | 0.1529 | 22 % |
-| residual: hybrid A (curves only) | **0.0536** | 0.0655 | 36 % | 0.0576 | 55 % | 0.1928 | 1 % |
-| residual: hybrid B | **0.0492** | 0.0559 | 64 % | 0.0505 | 86 % | 0.1426 | 34 % |
+| residual: hybrid A (curves only) | **0.0565** | 0.0659 | 49 % | 0.0578 | 85 % | 0.1932 | 3 % |
+| residual: hybrid B | **0.0490** | 0.0560 | 62 % | 0.0505 | 83 % | 0.1425 | 34 % |
 | joint: normal + ridge price features | 0.0434 | 0.0520 | 54 % | 0.0471 | 59 % | 0.1241 | 43 % |
-| normal + GBM on raw price features | 0.0459 | 0.0553 | 49 % | 0.0500 | 54 % | 0.1345 | 37 % |
+| normal + GBM on raw price features | 0.0458 | 0.0553 | 49 % | 0.0500 | 54 % | 0.1343 | 37 % |
 | joint: normal + virtual battery | 0.0425 | 0.0454 | 84 % | 0.0439 | 84 % | 0.0725 | 79 % |
-| **joint VB + GBM (hybrid B)** | 0.0440 | 0.0460 | **89 %** | 0.0449 | **90 %** | **0.0650** | **85 %** |
+| **joint VB + GBM (hybrid B)** | 0.0441 | 0.0460 | **90 %** | 0.0448 | 93 % | **0.0651** | **85 %** |
 | oracle (herd known) | 0.0426 | 0.0426 | 100 % | 0.0426 | 100 % | 0.0426 | 100 % |
 
 - **Cost of ignoring the herd on real load:** the normal forecast's error rises by 43 % with the
   streets' own batteries on price mode, by 21 % with seasonal headroom, and more than fourfold
   with 30 % of homes.
 - **Best model:** joint hybrid B (the supplier's regression extended by the virtual-battery
-  curves, then gradient boosting on its remaining error) removes 85–90 % of the herd cost and
-  has the lowest error with the large herd (0.065). With the small herds the plain joint virtual
+  curves, then gradient boosting on its remaining error) removes 85–93 % of the herd cost and
+  has the lowest error with the large herd (0.0651). With the small herds the plain joint virtual
   battery is equally good in MAE (0.0454 vs 0.0460) and simpler.
 - **Placebo (real feeders, no herd) – mixed result.** The joint virtual battery learns 1.7
-  batteries (truth: none) and does not worsen the forecast (0.0425 vs 0.0426). But **6 of 13
-  forecasters are worse than the plain normal forecast** when there is no herd: residual hybrid A
-  +0.0110 (25 % worse than doing nothing), residual hybrid B +0.0066, normal + GBM +0.0033,
-  residual GBM +0.0032, joint hybrid B +0.0014, joint ridge +0.0008. Flexible models fit noise
-  when there is nothing to find. A supplier deploying any boosted model before a herd exists pays
-  for it; the non-negative virtual-battery curves are the only price model that stays harmless.
+  batteries (truth: none) and does not worsen the forecast (0.0425 vs 0.0426). But **7 of the 12
+  non-oracle forecasters are worse than the plain normal forecast** when there is no herd:
+  residual hybrid A +0.0139 (33 % worse than doing nothing), residual hybrid B +0.0064,
+  residual persistence +0.0061, normal + GBM +0.0032, residual GBM +0.0032, joint hybrid B
+  +0.0015, joint ridge +0.0008. Flexible models fit noise when there is nothing to find. A
+  supplier deploying any boosted model before a herd exists pays for it; the non-negative
+  virtual-battery curves are the only price model that stays harmless.
   Practical consequence: switch on the boosting stage only once the virtual battery detects a
   herd (learned weights clearly above zero).
 - **Design lesson:** a normal forecast learned from meters that contain the herd absorbs the
-  herd's average daily shape. Price models fitted afterwards on its residual recover only
-  1–64 % (residual hybrid A collapses to 1 % with the large herd); extending the supplier's
-  regression and fitting in one go recovers 79–90 %. That is also the natural product form.
+  herd's average daily shape. Price models fitted afterwards on its residual recover far less:
+  the residual models span 1.5–62 % on the existing herd, 0.8–85 % on the headroom herd and
+  1.7–37 % with 30 % of homes (residual hybrid A collapses to 3 % there). Extending the
+  supplier's regression and fitting in one go recovers 84 %, 84 % and 79 % (joint virtual
+  battery) or 90 %, 93 % and 85 % (joint hybrid B). That is also the natural product form.
 - **Learned herd: 83 % in every scenario** (66.6 of 80, 36.7 of 44, 307.9 of 371). The constant
   ratio is a calibration property of the shared behaviour family (the representative 10 kWh /
   5 kW battery vs the simulated 8–12 kWh / 4–6 kW devices), not evidence of generality; the
