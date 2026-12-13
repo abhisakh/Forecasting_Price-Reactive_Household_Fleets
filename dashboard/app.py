@@ -16,12 +16,20 @@ import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="Price-Reactive Household Fleets", page_icon="⚡", layout="wide")
 
+import importlib  # noqa: E402
+
+import data  # noqa: E402
 import pages_content as pc  # noqa: E402
-from theme import setup_page  # noqa: E402
+import theme  # noqa: E402
+
+# Streamlit keeps imported modules between reruns; reload so edits to these files always show.
+for _m in (theme, data, pc):
+    importlib.reload(_m)
+setup_page = theme.setup_page
 
 setup_page()
 
-nav = st.navigation({
+PAGE_GROUPS = {
     "Project": [
         st.Page(pc.overview, title="Overview", icon=":material/space_dashboard:", url_path="overview", default=True),
         st.Page(pc.market, title="Market context", icon=":material/bolt:", url_path="market"),
@@ -38,7 +46,12 @@ nav = st.navigation({
         st.Page(pc.plausibility, title="Are the herd sizes plausible?", icon=":material/fact_check:", url_path="plausibility"),
         st.Page(pc.methods, title="Methods & limitations", icon=":material/menu_book:", url_path="methods"),
     ],
-})
+}
+pc.PAGES.update({p.url_path: p for group in PAGE_GROUPS.values() for p in group})
+try:
+    nav = st.navigation(PAGE_GROUPS, position="top")  # Streamlit >= 1.46: menu across the top
+except TypeError:
+    nav = st.navigation(PAGE_GROUPS)
 
 with st.sidebar:
     st.markdown("**Forecasting Price-Reactive Household Fleets**")

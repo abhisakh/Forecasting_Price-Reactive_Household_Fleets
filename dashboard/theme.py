@@ -99,10 +99,10 @@ def show(fig: go.Figure, table: pd.DataFrame | None = None, key: str | None = No
     """Draw a chart with a table view underneath (identity is never colour alone)."""
     if height:
         fig.update_layout(height=height)
-    st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False}, key=key)
+    st.plotly_chart(fig, width="stretch", config={"displaylogo": False}, key=key)
     if table is not None:
         with st.expander("Data table"):
-            st.dataframe(table, use_container_width=True, hide_index=True)
+            st.dataframe(table, width="stretch", hide_index=True)
 
 
 def hbar(df: pd.DataFrame, label: str, value: str, title: str, xtitle: str, fmt: str = ".3f",
