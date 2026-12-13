@@ -28,9 +28,36 @@ DASH = ROOT / "dashboard" / "pages_content.py"
 OUT = ROOT / "outputs"
 
 
+def _provenance_call(src: str, func: str) -> str:
+    """The text of one page's provenance(...) call, joined into one string.
+
+    The panels are written as several Python string literals across several
+    lines, so they have to be reassembled before they can be searched.
+    """
+    start = src.index(f"def {func}(")
+    end = src.index("provenance(", start)
+    depth = 0
+    i = end
+    while True:
+        if src[i] == "(":
+            depth += 1
+        elif src[i] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        i += 1
+    call = src[end:i + 1]
+    return " ".join(part.strip().strip('"') for part in call.split("\n"))
+
+
 @pytest.fixture(scope="module")
 def dash() -> str:
     return DASH.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def findings() -> str:
+    return FINDINGS.read_text(encoding="utf-8")
 
 
 def test_the_dashboard_exists():
@@ -200,6 +227,51 @@ def test_the_study_f_tiles_match_the_artifact(dash):
         f"the signed euro saving is {signed:.2f} EUR; the dashboard says -11 EUR")
     assert "−11 €" in dash or "-11 EUR" in dash, (
         "the dashboard must state that signed euros are negative at 80 batteries")
+
+
+def test_the_dataset_facts_on_the_pages_match_the_selection(dash):
+    """The provenance panel quotes counts; they must be the real ones.
+
+    A panel that says "1,238 homes" is a claim about the data. These are
+    checked against the selection itself, not against a copy of the number.
+    """
+    import sys
+    sys.path.insert(0, str(ROOT / "src"))
+    from fleetcast import realdata as rd
+
+    sel = rd.study_c_feeders()
+    meta = pd.read_csv(OUT / "feederbw" / "feeder_selection.csv", index_col=0).loc[sel.index]
+    homes = int(meta.housing_units_count.sum())
+
+    assert len(sel) == 26, f"the study uses {len(sel)} feeders, the panel says 26"
+    assert homes == 1238, f"the selected feeders hold {homes} homes, the panel says 1,238"
+
+    # the panel must name the dataset, not use it as an adjective
+    for frag in ("Netze BW", "FeederBW"):
+        assert frag in dash, f"the provenance panel should name the dataset ({frag})"
+
+    # the installed equipment quoted in the panel
+    bat = meta.batteries_kW.sum()
+    pv = meta.PV_systems_kW.sum()
+    ev = meta.EV_chargers_kW.sum()
+    assert round(bat) == 552, f"the selected feeders hold {bat:.0f} kW of batteries, the panel says 552"
+    assert round(pv) == 1280, f"the selected feeders hold {pv:.0f} kW of PV, the panel says 1,280"
+    assert round(ev) == 516, f"the selected feeders hold {ev:.0f} kW of EV chargers, the panel says 516"
+    for value in ("552 kW", "1,280 kW", "516 kW"):
+        assert value in dash, f"the provenance panel should quote {value}"
+
+    # the home count itself. It must be checked IN THE PANEL: the string
+    # appears in ten places in the file (other pages quote it too), so a
+    # whole-file search would pass even if the panel were wrong.
+    panel = _provenance_call(dash, "overview")
+    assert "1,238 homes" in panel, (
+        "the overview panel should say how many homes: 1,238, the number the "
+        "selected feeders actually hold")
+    assert "26 low-voltage feeders" in panel, (
+        "the overview panel should say how many feeders: 26")
+    assert "23 substations" in panel, (
+        f"the overview panel should say how many substations: "
+        f"{meta.substation.nunique()}")
 
 
 def test_the_plausibility_shares_are_the_counts_over_the_homes(dash):

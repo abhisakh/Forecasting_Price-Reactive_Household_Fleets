@@ -87,8 +87,10 @@ def overview():
 
     provenance(
         measured=[
-            "**Household load** — 26 real FeederBW low-voltage feeders, 1,238 homes, April 2023 – March 2025, "
-            "15 minutes, with weather.",
+            "**Household load** — measured consumption in 26 low-voltage feeders (Netze BW + KIT, "
+            "FeederBW dataset): 1,238 homes on 23 substations, April 2023 – March 2025, 15 minutes, "
+            "with per-feeder weather. The 552 kW of batteries, 1,280 kW of PV and 516 kW of EV chargers "
+            "already installed in those homes are real too.",
             "**Day-ahead prices** — SMARD, German DE-LU, the same days as the load.",
             "**The imbalance price** — netztransparenz reBAP, October 2025 – October 2026.",
             "**The supplier's own forecast** — learned from the meters, 56 days up to D−2, without prices.",
@@ -283,8 +285,8 @@ def realcheck():
 
     provenance(
         measured=[
-            "Everything on this page: the **load** of 1,238 real homes, the **prices** they faced, and the "
-            "**weather** — all measured, none simulated.",
+            "Everything on this page: the **load** of 1,238 real homes in 26 low-voltage feeders (Netze BW + "
+            "KIT), the **prices** they faced, and the **weather** — all measured, none simulated.",
         ],
         modelled=[
             "Nothing. The regression is a description of what the real data shows.",
