@@ -50,11 +50,23 @@ Code: `dashboard/app.py` (navigation), `dashboard/pages_content.py` (one functio
 `dashboard/theme.py` (colours by role: grey = normal forecast, blue = virtual battery, orange =
 generic ML, yellow = hybrid, aqua = oracle, violet = herd), `dashboard/data.py` (cached loaders).
 
+### What is real and what is modelled
+
+The dashboard mixes real measurements with one simulated layer, so **every page that shows
+results opens with a panel saying which is which**: the household load, the prices, the imbalance
+price and the supplier's own forecast are measured; the price-steered herd is modelled, because
+until October 2026 no such herd existed and Step 8 confirms it on the real feeders (night slope
+−8.2 ± 3.7 W per home). Its behaviour comes from documented control logic of real software, with
+random settings per device; Study D re-runs everything with a herd the model has never seen.
+
+Two labels carry this into the charts: the modelled herd is always named "modelled", and the
+composite line is "Load + modelled herd", never "measured".
+
 The dashboard is checked like the rest of the repo: `tests/test_dashboard_consistency.py` pins
 every number it prints (KPI tiles and takeaways) to the artifact behind it, and
-`tests/test_dashboard_pages.py` renders all ten pages and fails if one raises or renders
-nothing. `python scripts/check_dashboard_pages.py` runs the same check and prints what each page
-produced.
+`tests/test_dashboard_pages.py` renders all ten pages and fails if one raises, renders nothing, or
+loses its provenance panel. `python scripts/check_dashboard_pages.py` runs the same check and
+prints what each page produced.
 
 ## The studies
 | Study | Question | Script | Output |

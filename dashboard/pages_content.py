@@ -11,7 +11,7 @@ from plotly.subplots import make_subplots
 
 import data as D
 from theme import (AQUA, BLUE, GREY, INK, INK2, ORANGE, SEQ, VIOLET, YELLOW, header, hbar, kpi,
-                   role_color, show, takeaway)
+                   provenance, role_color, show, takeaway)
 
 MISSING = ("Series not built yet. Run `python scripts/build_dashboard_data.py` from the repository "
            "root (about 10–15 minutes), then reload.")
@@ -66,10 +66,10 @@ def _week_explorer(s: pd.DataFrame, key: str, default_n: int = 80, default_start
                 delta_color="inverse")
     m[2].metric("Herd swing this week", f"{w[f'herd_{n}'].max() - w[f'herd_{n}'].min():.2f} kW/home")
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.68, 0.32], vertical_spacing=0.06)
-    _line(fig, w.index, y, "Measured load (real + herd)", INK, 1.6, row=1, col=1)
+    _line(fig, w.index, y, "Load + modelled herd", INK, 1.6, row=1, col=1)
     _line(fig, w.index, w[f"normal_{n}"], "Normal forecast (no prices)", GREY, 2, row=1, col=1)
     _line(fig, w.index, w[f"vb_{n}"], "Joint virtual battery", BLUE, 2, row=1, col=1)
-    _line(fig, w.index, w[f"herd_{n}"], "Simulated herd", VIOLET, 1.8, row=2, col=1)
+    _line(fig, w.index, w[f"herd_{n}"], "Modelled herd", VIOLET, 1.8, row=2, col=1)
     fig.update_yaxes(title_text="kW per home", row=1, col=1)
     fig.update_yaxes(title_text="herd, kW/home", row=2, col=1)
     fig.update_layout(height=540, hovermode="x unified", title="Load and forecasts, 15 minutes, per home")
@@ -85,15 +85,38 @@ def overview():
            "forecast that learns the hidden herd from meter data alone.",
            ["Real FeederBW load 2023–25", "Real SMARD prices", "Real reBAP 2025–26", "Walk-forward, D−2 data"])
 
+    provenance(
+        measured=[
+            "**Household load** — 26 real FeederBW low-voltage feeders, 1,238 homes, April 2023 – March 2025, "
+            "15 minutes, with weather.",
+            "**Day-ahead prices** — SMARD, German DE-LU, the same days as the load.",
+            "**The imbalance price** — netztransparenz reBAP, October 2025 – October 2026.",
+            "**The supplier's own forecast** — learned from the meters, 56 days up to D−2, without prices.",
+            "**The price response that makes the problem** — measured on the real feeders (Step 8).",
+        ],
+        modelled=[
+            "**The price-steered herd** — how many devices would follow the price, and how strongly. "
+            "Simulated, because the behaviour does not exist in public data yet.",
+            "Nothing else. The load, the prices, the imbalance and the supplier's forecast are all real.",
+        ],
+        why="<b>Why the herd is simulated and not measured.</b> Until October 2026 a home battery could not "
+            "trade grid power in both directions without losing its EEG support, so no price-steered herd "
+            "existed during 2023–25 — and Step 8 confirms it on the real feeders: the night-time price slope "
+            "is −8.2 ± 3.7 W per home, a hint, not a herd. <b>The behaviour is therefore taken from the "
+            "documented control logic of real software</b> (evcc, EMHASS, Tibber-style), with random settings "
+            "per device. Study D re-runs the whole thing with a herd the model has never seen, and every "
+            "number here is recomputed on real load and real prices.")
+
     c = st.columns(4)
-    kpi(c[0], "Own herd, real feeders", "84 %", "of the herd's extra error removed (Study C, 80 batteries)", BLUE)
-    kpi(c[1], "Unfamiliar herd", "68 %", "foreign software logic, settings library (Study E)", BLUE)
-    kpi(c[2], "Cost when no herd", "+0.5 %", "MAE on the placebo: 0.0426 → 0.0428 kW/home", GREY)
-    kpi(c[3], "Exposure saved", "≈100 €", "per steered battery and year at real 2025–26 reBAP (Study F)", AQUA)
+    kpi(c[0], "Herd cost recovered", "84 %", "on real feeders, own herd of 80 (Study C)", BLUE)
+    kpi(c[1], "Herd cost recovered", "68 %", "on real feeders, unfamiliar software (Study E)", BLUE)
+    kpi(c[2], "Cost when no herd", "+0.5 %", "on the real feeders alone, no herd: 0.0426 → 0.0428 kW/home", GREY)
+    kpi(c[3], "Exposure saved", "≈100 €", "per steered battery and year, at the real 2025–26 reBAP (Study F)", AQUA)
 
     st.subheader("Try it: one week of real load with a price-steered herd")
-    st.caption("Move the slider or change the herd size. Real FeederBW load (1,238 homes) plus the simulated "
-               "price layer on real day-ahead prices; each forecast uses only meter data two days old.")
+    st.caption("Move the slider or change the herd size. The load is real FeederBW data (1,238 homes); the "
+               "violet band is the modelled price-steered herd; the prices are real. Each forecast uses only "
+               "meter data two days old.")
     s = D.series("c_series.csv.gz")
     if s is None:
         _missing("outputs/dashboard/c_series.csv.gz")
@@ -140,6 +163,20 @@ def overview():
 def market():
     header("Market context", "Why a synchronised herd matters to a German supplier, using SMARD and netztransparenz data "
            "and a simple national scenario model.", ["SMARD", "netztransparenz NRV / reBAP"])
+
+    provenance(
+        measured=[
+            "The **day-ahead prices** (SMARD) and the **imbalance price** reBAP and **NRV-Saldo** "
+            "(netztransparenz), 2019–2026.",
+            "The **reBAP–day-ahead spread as a function of the system imbalance**, fitted on the real data.",
+        ],
+        modelled=[
+            "A **national scenario**: what happens to each device's cost if a given number of them follow the "
+            "price at once, and how much of that herd a supplier has not planned for.",
+        ],
+        why="<b>What this page shows.</b> The feedback loop the whole project rests on: a large herd moves "
+            "the system imbalance, the imbalance moves reBAP, and reBAP moves against the herd. The break-even "
+            "is about 25,000 fully unplanned devices nationwide.")
 
     hf = D.csv("herding_feedback.csv")
     if hf is not None:
@@ -202,6 +239,19 @@ def synthetic():
            "Proof of concept on simulated homes. A: household load plus one clean price-steered battery per home. "
            "B: adds rooftop PV, noise and a mix of software. Error share removed is measured against the forecast "
            "that ignores prices.", ["Simulated", "Walk-forward"])
+
+    provenance(
+        measured=[
+            "**Nothing here is measured.** Both studies are synthetic: the homes, their load, their PV and "
+            "their batteries are generated.",
+        ],
+        modelled=[
+            "Everything: the household load, the noise, the PV, and the price-steered batteries.",
+        ],
+        why="<b>Why these pages exist.</b> Studies A and B are the proof of concept — they show the method "
+            "works on a case where the answer is known exactly. They are <b>not</b> the evidence for the "
+            "business case: the numbers a supplier cares about come from Study C onwards, on real load and "
+            "real prices, with only the herd modelled.")
     tabs = st.tabs(["Study A: clean battery", "Study B: PV + noise + mix"])
     for tab, rel in zip(tabs, ["study_a/results.csv", "study_b/results.csv"]):
         r = D.csv(rel)
@@ -230,6 +280,19 @@ def realcheck():
            "26 FeederBW low-voltage feeders (1,238 homes, Baden-Württemberg), hourly, April 2023 – March 2025. "
            "Per feeder: load regressed on calendar, weather and the within-day price deviation. A price-steered "
            "fleet would draw more when the price is low, giving a negative slope.", ["Real data", "Step 8"])
+
+    provenance(
+        measured=[
+            "Everything on this page: the **load** of 1,238 real homes, the **prices** they faced, and the "
+            "**weather** — all measured, none simulated.",
+        ],
+        modelled=[
+            "Nothing. The regression is a description of what the real data shows.",
+        ],
+        why="<b>Why this page matters.</b> It is the evidence that the herd did not exist yet: before "
+            "October 2026 a home battery could not trade grid power in both directions without losing its EEG "
+            "support, and the data agrees — the night-time slope is a hint, not a herd. That is what licenses "
+            "the simulation in Studies C–F, and what a sceptical reader should check first.")
     r = D.csv("feederbw/price_response_per_feeder.csv")
     if r is None:
         return _missing("price_response_per_feeder.csv")
@@ -270,6 +333,22 @@ def study_c():
            "Real household load, solar, noise and existing batteries (26 feeders, 1,238 homes). The feeders' own "
            "batteries are switched to price mode on the real 2023–25 day-ahead prices; nothing else changes. "
            "Every model sees only meter data two days old.", ["Real load", "Simulated price layer", "D−2 walk-forward"])
+
+    provenance(
+        measured=[
+            "The **load** of 1,238 real homes, their solar, their noise and their existing batteries.",
+            "The **prices** they react to (real SMARD day-ahead, same days).",
+            "The **supplier's forecast**, learned from the meters alone.",
+        ],
+        modelled=[
+            "The **price-steered layer**: the feeders' own batteries switched to price mode, with the "
+            "share of the year they are active.",
+            "That share is the assumption under test (80 devices, ~44 with seasonal headroom, 371 as a "
+            "stress test) — the load under it is real.",
+        ],
+        why="<b>What this page measures.</b> Not &ldquo;how big is the herd&rdquo; but "
+            "&ldquo;if a herd of this size followed the price, what would it cost the supplier, and how "
+            "much of that a model that learns the herd from meter data could win back&rdquo;.")
     r = D.csv("study_c/results.csv")
     if r is None:
         return _missing("study_c/results.csv")
@@ -321,6 +400,20 @@ def study_d():
            "The herd is rebuilt with different software logic (evcc-style batteries, an optimiser, three kinds of "
            "car charging) and random settings per device. The model's library was written without looking at it. "
            "This measures the ‘home advantage’ of Study C.", ["Foreign logic", "Held-out families", "Ceiling & bound"])
+
+    provenance(
+        measured=[
+            "The same **real load**, **real prices** and **real meter data** as Study C.",
+        ],
+        modelled=[
+            "A **second, deliberately unfamiliar herd**: control logic the model was never shown, with "
+            "random settings per device.",
+        ],
+        why="<b>Why this page exists.</b> In Study C the herd and the model's library share an author, so "
+            "the model could in principle fit the herd by construction. Here the herd comes from different "
+            "software logic, so the number that survives is the one a supplier would actually get. The "
+            "original three curves catch 8 % of it; the behaviour library catches 59 %; the settings library "
+            "68 %, which is the method's own ceiling.")
     w = D.wide("study_d/library_results.csv")
     if w is None:
         return _missing("study_d/library_results.csv")
@@ -359,11 +452,11 @@ def study_d():
         ww = s.loc[str(start):str(start + dt.timedelta(days=6))]
         y = ww.real_load + ww.herd
         fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.68, 0.32], vertical_spacing=0.06)
-        _line(fig, ww.index, y, "Measured load (real + herd)", INK, 1.6, row=1, col=1)
+        _line(fig, ww.index, y, "Load + modelled herd", INK, 1.6, row=1, col=1)
         _line(fig, ww.index, ww.normal, "Normal forecast (no prices)", GREY, 2, row=1, col=1)
         _line(fig, ww.index, ww.vb_3_curves, "Joint VB, original 3 curves", "#9cc3ef", 2, row=1, col=1)
         _line(fig, ww.index, ww.vb_settings_library, "Joint VB, settings library", BLUE, 2, row=1, col=1)
-        _line(fig, ww.index, ww.herd, "Foreign herd", VIOLET, 1.8, row=2, col=1)
+        _line(fig, ww.index, ww.herd, "Modelled foreign herd", VIOLET, 1.8, row=2, col=1)
         fig.update_yaxes(title_text="kW per home", row=1, col=1)
         fig.update_yaxes(title_text="herd, kW/home", row=2, col=1)
         fig.update_layout(height=560, hovermode="x unified", title="Load and forecasts, 15 minutes, per home")
@@ -408,6 +501,20 @@ def study_e():
     header("Study E: independent improvement steps",
            "Each step changes one thing against the same baseline and the same tests, so the gains can be "
            "compared. Nothing was tuned on the test it is scored on.", ["Ablation ledger", "Adaptation speed"])
+
+    provenance(
+        measured=[
+            "The **real load** and **real prices**, and the **supplier's own forecast** learned from the "
+            "meters — the same for every step, so the steps are comparable.",
+        ],
+        modelled=[
+            "The **herd** in each step's scenario: own herd, foreign herd, and a foreign herd that appears "
+            "overnight (to time the adaptation).",
+        ],
+        why="<b>How to read this page.</b> Each step changes one thing against the same baseline, and each "
+            "is scored on the same three cases: no herd (the placebo), the herd we know, and a herd the model "
+            "was not built for. A step that only helps the last case, or that hurts the first, is not an "
+            "improvement.")
     rows = []
     for rel, col, label, what in E_STEPS:
         d = D.csv(rel, index_col=0)
@@ -481,6 +588,22 @@ def study_f():
            "simulated on the real 15-minute day-ahead prices of those days, settled at the real reBAP. "
            "reBAP is one national price, so a regional portfolio is a price-taker: its error is what is priced.",
            ["Real reBAP 2025–26", "15-minute prices", "Per steered device and year"])
+
+    provenance(
+        measured=[
+            "The **reBAP** and the **15-minute day-ahead prices** of October 2025 – October 2026.",
+            "The **household load** — real, shifted forward 104 weeks so it falls in the same period.",
+        ],
+        modelled=[
+            "The **herd** — modelled on those real prices, so its errors land on the same quarter-hours where "
+            "reBAP is extreme.",
+            "The **timing of the household base-load errors** relative to reBAP: the load is from 2023–25, so "
+            "this part is not contemporaneous. The herd's errors are.",
+        ],
+        why="<b>Why exposure, not signed euros.</b> A price-following herd the supplier does not plan for "
+            "leaves the portfolio off in the direction that currently helps the grid, so at today's reBAP a "
+            "<i>better</i> forecast earns less — the oracle included. Exposure (sum of |error| × |reBAP − DA|) "
+            "is the money at stake whatever the sign, and is the figure to quote.")
     r = D.csv("study_f/results.csv")
     if r is None:
         return _missing("study_f/results.csv")

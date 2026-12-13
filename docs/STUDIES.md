@@ -27,6 +27,13 @@ and require day D's forecast not to move. The sibling project
 and "today's price vs yesterday's mean" among the features) and its MAE fell from 21.81 to 7.48
 EUR/MWh once the leak was removed.
 
+**The dashboard must say what is real.** It mixes real measurements with one modelled layer (the
+price-steered herd), and a reader who meets a chart first cannot tell them apart. Every page that
+shows results therefore opens with a provenance panel naming what is measured and what is
+modelled, and the modelled herd is labelled "modelled" in every chart. The panel is not
+decoration: it is the answer to "is this real?", which is the first question a reader asks and the
+one the findings file cannot answer on the dashboard's behalf.
+
 **The dashboard's numbers are pinned too.** It hardcodes its prose -- the KPI tiles and the
 takeaway sentences -- so it can drift from the CSVs it sits next to, and it did: it carried the
 same stale "85-90 %" that the findings file carried, both inherited from the table that was one

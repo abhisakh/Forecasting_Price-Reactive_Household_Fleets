@@ -70,6 +70,18 @@ h2, h3 {{font-weight: 600; letter-spacing: -0.01em;}}
 .lede {{color:{INK2}; font-size:1.05rem; max-width: 900px;}}
 .takeaway {{border-left:3px solid {BLUE}; background:{SURFACE}; padding:10px 14px; border-radius:0 8px 8px 0; margin:6px 0 14px 0;}}
 .badge {{display:inline-block; padding:2px 8px; border-radius:10px; font-size:0.75rem; background:#eef4fc; color:#1a5aa3; margin-right:6px;}}
+.badge.measured {{background:#eaf4ff; color:#1a5aa3;}}
+.badge.modelled {{background:#f1ecfd; color:#4a2fa8;}}
+.prov {{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:12px 0 18px 0;}}
+.prov .card {{background:{SURFACE}; border:1px solid {GRID}; border-radius:10px; padding:14px 16px;}}
+.prov .card.measured {{border-left:3px solid {BLUE};}}
+.prov .card.modelled {{border-left:3px solid {VIOLET};}}
+.prov .ttl {{font-size:0.78rem; text-transform:uppercase; letter-spacing:0.05em; color:{INK2}; margin-bottom:8px;}}
+.prov ul {{margin:0; padding-left:18px; font-size:0.9rem; line-height:1.55; color:{INK};}}
+.prov li {{margin-bottom:5px;}}
+.prov .why {{margin-top:12px; font-size:0.92rem; color:{INK2}; line-height:1.55;}}
+.prov .why b {{color:{INK};}}
+@media (max-width: 900px) {{ .prov {{grid-template-columns:1fr;}} }}
 </style>
 """
 
@@ -85,8 +97,44 @@ def header(title: str, lede: str, badges: list[str] | None = None) -> None:
     st.markdown(f'<p class="lede">{lede}</p>', unsafe_allow_html=True)
 
 
+def badges_measured(*items: str) -> str:
+    """Badge text for what on this page is real data."""
+    return " · ".join(items)
+
+
 def takeaway(text: str) -> None:
     st.markdown(f'<div class="takeaway">{text}</div>', unsafe_allow_html=True)
+
+
+def _emphasise(text: str) -> str:
+    """Turn markdown-style **bold** into HTML <b>, for raw-HTML blocks.
+
+    st.markdown(unsafe_allow_html=True) does not parse markdown, so a
+    **bold** marker would show its asterisks.
+    """
+    import re
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+
+
+def provenance(measured: list[str], modelled: list[str], why: str = "") -> None:
+    """State what is measured and what is modelled, before any chart.
+
+    The dashboard mixes real data (household load, prices, imbalance) with
+    one modelled layer (the price-steered herd). A reader who meets a chart
+    first cannot tell which is which, so the split is stated on the page
+    rather than left to the methods page.
+    """
+    def items(xs: list[str]) -> str:
+        return "".join(f"<li>{_emphasise(x)}</li>" for x in xs)
+
+    st.markdown(
+        f'<div class="prov">'
+        f'<div class="card measured"><div class="ttl">Measured &mdash; real data</div>'
+        f'<ul>{items(measured)}</ul></div>'
+        f'<div class="card modelled"><div class="ttl">Modelled &mdash; one layer only</div>'
+        f'<ul>{items(modelled)}</ul></div>'
+        + (f'<div class="why" style="grid-column:1/-1">{_emphasise(why)}</div>' if why else "")
+        + '</div>', unsafe_allow_html=True)
 
 
 def kpi(col, label: str, value: str, sub: str = "", color: str = BLUE) -> None:

@@ -70,6 +70,45 @@ def test_the_page_renders(func, title):
             f"chart -- build it with scripts/build_dashboard_data.py.")
 
 
+# Every page that shows results must state what is measured and what is
+# modelled. A reader who meets a chart first cannot tell a real measurement
+# from a simulated one, and the dashboard mixes both. This is the defect
+# class the provenance panel exists to prevent, so its absence is a failure.
+PAGES_NEEDING_PROVENANCE = [
+    "overview", "market", "synthetic", "realcheck", "study_c", "study_d",
+    "study_e", "study_f",
+]
+
+
+@pytest.mark.parametrize("func", PAGES_NEEDING_PROVENANCE)
+def test_the_page_states_what_is_measured_and_what_is_modelled(func):
+    """The page must carry the provenance panel."""
+    src = (ROOT / "dashboard" / "pages_content.py").read_text()
+    start = src.index(f"def {func}(")
+    nxt = src.find("\ndef ", start + 1)
+    body = src[start:nxt if nxt > 0 else len(src)]
+    assert "provenance(" in body, (
+        f"the {func} page shows results but does not say what is measured and "
+        f"what is modelled. Add a provenance(...) panel.")
+
+
+def test_the_provenance_panel_names_the_simulated_layer():
+    """The panel must be specific: name the layer that is modelled."""
+    src = (ROOT / "dashboard" / "pages_content.py").read_text()
+    assert src.count("provenance(") >= 8, (
+        "the provenance panel is missing from some pages: "
+        f"only {src.count('provenance(')} calls found")
+    # the modelled column must not be empty on any page
+    for m in re.finditer(r"provenance\((.*?)\n    \)", src, re.S):
+        call = m.group(1)
+        assert "modelled=[" in call, "a provenance() call has no modelled list"
+        assert "measured=[" in call, "a provenance() call has no measured list"
+        modelled = call.split("modelled=[")[1].split("]")[0]
+        measured = call.split("measured=[")[1].split("]")[0]
+        assert modelled.strip(), "a provenance() call has an empty modelled list"
+        assert measured.strip(), "a provenance() call has an empty measured list"
+
+
 def test_the_dashboard_covers_every_page_in_the_navigation():
     """A page added to the navigation must be covered by this test."""
     app = (ROOT / "dashboard" / "app.py").read_text()
