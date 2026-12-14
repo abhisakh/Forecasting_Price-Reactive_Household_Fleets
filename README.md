@@ -26,6 +26,7 @@ DSR capstone, Nov 2026 – Jan 2027.
 | How fast does it adapt to a new herd? | Within 2–3 weeks; generic gradient boosting barely helps even after months | Study E |
 | What is it worth? | ≈100 € less money **at stake** per steered battery per year at the real 2025–26 reBAP (exposure; signed euros are negative at today's reBAP) | Study F |
 | Are the herd sizes realistic? | 3–7 % of homes: within 1–3 years for any supplier; 30 %: stress test | Step 12 |
+| When does the herd move the price it settles against? | Nationally at 7,642 devices (all unplanned) or 15,283 (half); the study's own 80 and 371 devices are two orders of magnitude below that | Step 14 |
 
 Recommended model: the supplier's normal regression extended by the **settings library**
 (several representative fleets per software family), fitted jointly, refitted daily on meter data
@@ -79,6 +80,7 @@ prints what each page produced.
 | D – foreign herd | A herd from evcc/EMHASS rules the model does not know; behaviour library; held-out families | `study_d_foreign_herd.py`, `study_d_library.py` | `outputs/study_d/` |
 | E – improvements | One change at a time: settings, gating, day type, Kalman, combined; adaptation speed | `study_e_improvements.py --step <name>` | `outputs/study_e/` |
 | F – euros | The improvement settled at the real 2025–26 reBAP | `study_f_euros.py` | `outputs/study_f/` |
+| Threshold | At what herd size does the herd move the reBAP it settles against? | `study_6_rebap_threshold.py` | `outputs/study_6_rebap_threshold/` |
 
 All scripts run from the project folder (`python scripts/<name>.py`). Gradient boosting and the
 hybrids need scikit-learn; the FeederBW conversion needs pyarrow (`pip install -r requirements.txt`).

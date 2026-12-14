@@ -219,6 +219,60 @@ def market():
             show(hbar(s, "source", "share_pct", "What explains the system imbalance today (share of variance)",
                       "% of NRV variance", fmt=".1f", colors=[GREY, GREY, GREY, GREY, BLUE, "#d9d9d9"]), s, key="src")
 
+    st.subheader("When does the herd move the price it settles against?")
+    sw = D.csv("study_6_rebap_threshold/sweep.csv")
+    th = D.csv("study_6_rebap_threshold/thresholds.csv", index_col=0)
+    if sw is None or th is None:
+        _missing("outputs/study_6_rebap_threshold/sweep.csv")
+    else:
+        nat = sw[sw.scope == "national herd"].copy()
+        fig = go.Figure()
+        for u, color, dash, label in ((1.0, VIOLET, None, "all of it unplanned"),
+                                       (0.5, BLUE, "dot", "half unplanned")):
+            d = nat[np.isclose(nat.unanticipated_share, u)].sort_values("national_devices")
+            fig.add_trace(go.Scatter(
+                x=d.national_devices, y=d.quarter_hours_crossing_zero,
+                name=f"{label} — hours crossing zero", mode="lines+markers",
+                line=dict(color=color, width=2, dash=dash), marker=dict(size=7),
+                hovertemplate="%{x:,} devices<br>%{y:,} quarter-hours cross zero<extra>" + label + "</extra>"))
+            t = th.loc[u] if u in th.index else None
+            if t is not None and pd.notna(t.get("devices_for_100_zero_crossings")):
+                x0 = float(t["devices_for_100_zero_crossings"])
+                fig.add_vline(x=x0, line=dict(color=color, dash="dot", width=1),
+                              annotation_text=f"{x0:,.0f}",
+                              annotation_position="bottom", annotation_font_color=INK2)
+            if t is not None and pd.notna(t.get("devices_for_material_shift")):
+                x1 = float(t["devices_for_material_shift"])
+                fig.add_vline(x=x1, line=dict(color=color, dash="dash", width=1),
+                              annotation_text=f"{x1:,.0f}",
+                              annotation_position="top", annotation_font_color=INK2)
+        fig.update_xaxes(type="log")
+        fig.update_layout(
+            title="The herd's own action moves the imbalance, and the price with it",
+            xaxis_title="National price-steered devices (log scale)",
+            yaxis_title="Quarter-hours where the grid crosses zero",
+            height=440, hovermode="x unified")
+        show(fig, nat[nat.unanticipated_share == 1.0][
+            ["national_devices", "extra_imbalance_mean_abs_mw", "continuous_shift_eur_mwh",
+             "shift_as_share_of_mean_spread", "quarter_hours_crossing_zero",
+             "share_of_shift_in_those_hours"]].round(4), key="thr")
+        t1 = th.loc[1.0] if 1.0 in th.index else None
+        if t1 is not None:
+            takeaway(
+                f"The study's own scenarios (80 and 371 devices in one supplier's portfolio) add "
+                f"0.06 and 0.29 MW to a system whose imbalance ranges over 2,664 MW, so they cannot "
+                f"move the price they settle against: the historical reBAP is the right settle price "
+                f"Nationally, the herd's own action starts to move the price at "
+                f"<b>{float(t1['devices_for_material_shift']):,.0f} devices</b> if none of it is "
+                f"anticipated by the balancing groups, and the grid starts crossing zero in a "
+                f"meaningful number of quarter-hours at about "
+                f"<b>{float(t1['devices_for_100_zero_crossings']):,.0f}</b> "
+                f"(the dashed line; the solid one is where the price itself starts to move). "
+                f"Those hours are few but "
+                f"they carry a quarter to a half of the total shift, because reBAP has a step at zero. "
+                f"At a national herd of 100,000 devices the saving falls from about 100 EUR to about "
+                f"16 EUR per steered battery per year — the business case rests on the herd's growth.")
+
     nrv = D.csv("nrv_yearly_stats.csv")
     if nrv is not None:
         st.subheader("The system imbalance by time of day")

@@ -181,6 +181,12 @@ sensible (battery limits mostly 50–110 EUR/MWh, true 40–110; car limits most
 50–100). Placebo: 38 devices learned, mostly the fixed "continuous car" clock pattern
 (plausibly real EVs), error +0.0002. No effect on the own herd (it has none of these families).
 
+Step 14 (reBAP threshold): `python scripts/study_6_rebap_threshold.py` →
+`outputs/study_6_rebap_threshold/`. At what herd size the herd's own action moves the reBAP it
+settles against: the price starts to move at ~7,600 devices (all unplanned) or ~15,300 (half), and
+the study's own 80 and 371 device scenarios are two orders of magnitude below that, so the
+historical reBAP is the right settle price for them. The per-device series is signed.
+
 Study F (euros): `python scripts/study_f_euros.py` → `outputs/study_f/results.csv`. Real load
 shifted by 104 weeks onto Oct 2025 – Oct 2026, herd on the real 15-minute prices, errors settled
 at the real reBAP. Settings library: ≈100 € less money at stake per steered battery per year
@@ -198,6 +204,7 @@ a fresh placebo on unused FeederBW feeders for a price-curves-only gate, cost-we
 | Herding feedback | When does an unplanned national fleet turn the supplier's gain into a cost? | `python scripts/herding_feedback.py` | `outputs/herding_feedback.csv/.png` |
 | Before vs after MiSpeL | One-way vs two-way batteries at the same fleet sizes | `python scripts/before_after_mispel.py` | `outputs/before_after_mispel.csv` |
 | Step sensitivity | Do results depend on the reBAP step at zero? | `python scripts/step_sensitivity.py` | `outputs/step_sensitivity.csv` |
+| reBAP threshold (Step 14) | At what national herd size does the herd's own action move the reBAP the supplier settles against? | `python scripts/study_6_rebap_threshold.py` | `outputs/study_6_rebap_threshold/` |
 | Imbalance sources | Share of imbalance variance from load, wind, solar forecast errors and batteries | `python scripts/imbalance_sources.py` | `outputs/imbalance_sources.csv/.png` |
 | Solar-battery trend 2019–2026 | Do home batteries leave a sunny/cloudy fingerprint in the imbalance? | `python scripts/solar_battery_trend.py` | `outputs/solar_battery_trend.csv/.png` |
 | Real feeder price response 2023–25 | Did FeederBW feeders with more batteries/EVs respond to the day-ahead price? | `python scripts/feeder_price_response.py` | `outputs/feederbw/price_response_*.{csv,txt}` |

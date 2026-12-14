@@ -488,6 +488,56 @@ forecast; in brackets the oracle (herd known exactly):
 - **Foreign herd:** the euro gain is much smaller (29 € exposure per device), mainly because its
   cars only add load at night when spreads are moderate; the ranking matches the MAE results.
 
+## Step 14 – At what herd size does the herd move the price it settles against? (`study_6_rebap_threshold.py`, Mac run 13 Dec 2026)
+The study settles the supplier's errors at the HISTORICAL reBAP while modelling a price-steered
+herd. That is right for the study's own scenarios and wrong in general: the herd's own action
+changes the system imbalance, which changes reBAP, which the supplier then settles against. And the
+historical reBAP cannot contain that effect — bidirectional home-battery trading was only legal from
+1 October 2026, so **0.085 of the reBAP series' 1.08 years post-dates the rule**.
+
+The herd's per-device power is the **signed** series (herd ÷ devices): a price-following herd imports
+in some hours and exports in others, and only the signed part shifts the imbalance. Using the mean
+absolute power overstates the effect by an order of magnitude. The sweep below uses the same code
+path as Study F, and reproduces its `eur_100k_herd` column exactly (15.618 / 15.787 / 1.639 EUR per
+device for own80 / own371 / foreign371).
+
+**National herd sweep** (`outputs/study_6_rebap_threshold/sweep.csv`); the herd adds this much extra
+imbalance, and the reBAP spread moves by this much:
+
+| National devices | unplanned | extra imbalance (mean \|\|) | shift in mean \|spread\| | hours crossing zero | share of the shift there |
+|---|---|---|---|---|---|
+| 1,000 | 100 % | 0.8 MW | 0.13 % | 30 | 28 % |
+| 10,000 | 100 % | 7.8 MW | 1.3 % | 267 | 26 % |
+| 25,000 | 100 % | 19.5 MW | 3.2 % | 685 | 28 % |
+| 50,000 | 100 % | 39.0 MW | 6.2 % | 1,355 | 32 % |
+| 100,000 | 100 % | 78.1 MW | 11.8 % | 2,640 | 37 % |
+| 250,000 | 100 % | 195.2 MW | 27.6 % | 5,426 | 46 % |
+| 1,000,000 | 100 % | 780.8 MW | 118.0 % | 9,051 | 54 % |
+| 25,000 | 50 % | 9.8 MW | 1.6 % | 332 | 26 % |
+| 100,000 | 50 % | 39.0 MW | 6.2 % | 1,355 | 32 % |
+
+**Thresholds** (`outputs/study_6_rebap_threshold/thresholds.csv`, found by bisection):
+
+| Unanticipated share | Price starts to move (≥ 1 % of the mean \|spread\|) | ≥ 100 hours crossing zero |
+|---|---|---|
+| 100 % | **7,642 devices** | 3,822 devices |
+| 50 % | **15,283 devices** | 7,644 devices |
+
+- **The study's own scenarios are two orders of magnitude below the threshold.** 80 devices add
+  0.06 MW and 371 add 0.29 MW, against an imbalance that ranges over 2,664 MW — a shift of 0.01 %
+  and 0.05 % of the mean spread. The historical reBAP is the right settle price for them; Study F's
+  100,000-device column is the scenario where it stops being.
+- **Two thresholds, and the gap is the point.** The price moves early (a few thousand devices: the
+  curve is steep, 0.12 EUR/MWh per MW of imbalance, and a device carries ~0.78 kW), but it only
+  costs the supplier anything once the herd is big enough to flip the SIGN of the settlement —
+  25,000 devices (100 % unplanned) or 50,000 (50 %), Step 2's break-even.
+- **The zero-crossing hours carry the effect.** reBAP has a step at zero (about −20 just below, +10
+  just above), so the hours where the added imbalance pushes the grid across zero are few but carry
+  26–54 % of the total shift, rising with the herd.
+- **Beyond the observed range the curve is extrapolated.** It is fitted on a −2,664 … +2,544 MW
+  imbalance range and extended linearly beyond it (0.117 / 0.131 EUR/MWh per MW), so the 250,000+
+  rows are scenarios, not measurements.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

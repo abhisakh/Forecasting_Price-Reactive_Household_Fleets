@@ -262,6 +262,45 @@ def test_the_readme_claims_match_the_artifacts(readme):
         "nothing on the placebo, not that the model invents nothing")
 
 
+def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
+    """Step 14's thresholds must be the artifact's, not a copy."""
+    sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"
+    th = ROOT / "outputs" / "study_6_rebap_threshold" / "thresholds.csv"
+    assert sweep.exists(), f"{sweep} is missing: run scripts/study_6_rebap_threshold.py"
+    assert th.exists(), f"{th} is missing: run scripts/study_6_rebap_threshold.py"
+
+    t = pd.read_csv(th, index_col=0)
+    full = t.loc[1.0]
+    half = t.loc[0.5]
+
+    # the doc and the README quote the two thresholds
+    for value in (int(full["devices_for_material_shift"]),
+                  int(half["devices_for_material_shift"])):
+        assert f"{value:,}" in findings, (
+            f"the findings doc should quote the threshold {value:,} devices")
+    assert f"{int(full['devices_for_material_shift']):,}" in readme, (
+        "the README should quote the threshold "
+        f"{int(full['devices_for_material_shift']):,} devices")
+
+    # the study's own scenarios must be below the threshold
+    sw = pd.read_csv(sweep)
+    port = sw[sw.scope == "one supplier's portfolio"]
+    for _, r in port.iterrows():
+        assert not r["material"], (
+            f"the portfolio scenario of {int(r['national_devices'])} devices is "
+            f"marked material, which contradicts the write-up")
+        assert r["shift_as_share_of_mean_spread"] < 0.001, (
+            f"the portfolio scenario of {int(r['national_devices'])} devices shifts "
+            f"the spread by {r['shift_as_share_of_mean_spread']:.4%}; the write-up "
+            f"says it is below 0.1 %")
+
+    # the zero-crossing hours must carry a large share of the shift
+    nat = sw[sw.scope == "national herd"]
+    assert nat["share_of_shift_in_those_hours"].min() > 0.20, (
+        "the write-up says the zero-crossing hours carry a quarter to a half of "
+        "the shift")
+
+
 def test_the_learned_herd_share_is_still_what_the_doc_says(findings):
     """The '83 % in every scenario' claim must match the learned weights."""
     lm = pd.read_csv(ROOT / "outputs/study_c/learned_mix.csv", index_col=0)
