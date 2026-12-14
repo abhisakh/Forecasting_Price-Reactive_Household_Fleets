@@ -560,6 +560,14 @@ def test_the_intraday_finding_comes_from_the_artifact(findings):
         f"the write-up says the spread rejects a passive herd (its max "
         f"{b_pa_max:.4f} must be inside the placebo's {b_ph_max:.4f})")
 
+    # the passive herd must show NO strongly negative price correlation: that
+    # is the signature of price-following, and it must not be there
+    c_pa_min = float(passive["C_price_corr"].min())
+    c_own_min = float(own["C_price_corr"].min())
+    assert c_pa_min > c_own_min, (
+        f"the write-up says the passive herd has no strongly negative price "
+        f"correlation ({c_pa_min:.3f} against the own herd's {c_own_min:.3f})")
+
     # and the spread is far sharper for a price-aware herd
     b_own_min = float(own["B_price_spread"].min())
     a_own_min = float(own["A_magnitude"].min())

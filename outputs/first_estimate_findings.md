@@ -903,8 +903,10 @@ absolute value averaged, so noise ADDS.
    devices charging on a fixed clock, no price response at all — sits at 0.0172–0.0627, entirely
    ABOVE the placebo's ceiling of 0.0130. A says "there is a fleet" with J = 1.000, 100 % precision
    and 100 % recall. **B and C correctly refuse it**: the passive herd's price spread is
-   0.0000–0.0348, inside the placebo's 0.0000–0.0355, and its correlation −0.344 to +0.195 is inside
-   the placebo's −0.551 to +0.186 (B's Youden J falls to 0.749, C's to 0.010).
+   0.0000–0.0348, inside the placebo's 0.0000–0.0355, and its correlation never goes strongly
+   negative (−0.344 to +0.195, against the placebo's −0.551 to +0.186 and the own herd's −0.824 to
+   −0.726) — a strongly negative correlation is the signature of price-following, and the passive
+   herd does not have it (B's Youden J falls to 0.749, C's to 0.010).
 3. **The timing statistic is far sharper where it applies.** For the 371-device own herd the price
    spread is 1.1729–1.7771 against a placebo ceiling of 0.0355 — a **50× gap**, against A's 13×.
    And for a herd that trades on only a quarter of the days (a fleet with a price limit) the
