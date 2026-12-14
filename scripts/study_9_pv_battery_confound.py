@@ -110,6 +110,9 @@ def main() -> None:
           f"({pv_growth_mw.max() / data.y_real.max() * 100:.0f} % of the peak load)")
     print(f"batteries installed (metadata): {meta['batteries_kW'].sum():.0f} kW\n")
 
+    # The truth is the number of devices the simulator ACTUALLY creates:
+    # simulate_mix rounds PER STRATEGY, so 371 -> 148 + 111 + 111 = 370.
+    n_own = sum(int(round(371 * sh)) for sh in rs.PRICE_SHARES.values())
     herd = rs.price_layer(data, 371)
 
     # The PV-only case ADDS the panels' output to the measured net import,
@@ -119,9 +122,9 @@ def main() -> None:
     # apart, it will report batteries for a PV-only change.
     scenarios = {
         "base (no fleet, no extra PV)": (data.y_real, 0),
-        "+ 371 batteries": (data.y_real + herd, 371),
+        f"+ {n_own} batteries": (data.y_real + herd, n_own),
         "+ PV growth only (no fleet)": (data.y_real + pv_growth_mw, 0),
-        "+ batteries AND PV growth": (data.y_real + herd + pv_growth_mw, 371),
+        "+ batteries AND PV growth": (data.y_real + herd + pv_growth_mw, n_own),
     }
     print("NOTE: the PV cases ADD the panels' output to the net import (the portfolio")
     print("installs them and exports the surplus), so the net load is comparable")
@@ -159,7 +162,7 @@ def main() -> None:
         pv_only = out[(out.scenario == "+ PV growth only (no fleet)")
                       & (out.detector == detname)].iloc[0]
         none = out[(out.scenario == "base (no fleet, no extra PV)") & (out.detector == detname)].iloc[0]
-        batt = out[(out.scenario == "+ 371 batteries") & (out.detector == detname)].iloc[0]
+        batt = out[(out.scenario == f"+ {n_own} batteries") & (out.detector == detname)].iloc[0]
         print(f"  {detname:26s} {pv_only.claimed_batteries:21.1f} "
               f"{none.claimed_batteries:20.1f} {batt.true_batteries:16d}")
     print()

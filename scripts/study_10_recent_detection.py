@@ -72,12 +72,18 @@ def main() -> None:
     home_kw = (data.y_real / data.homes * 1000).clip(lower=0)
     lib = build_fleet_library(data.price, data.pv_fc)
 
+    # The truth is the number of devices the simulator ACTUALLY creates:
+    # the rounding is PER STRATEGY, so 371 -> 148 + 111 + 111 = 370 (and
+    # 148 + 74 + 74 + 37 + 37 = 370 for the foreign herd).
+    n_own = sum(int(round(371 * sh)) for sh in rs.PRICE_SHARES.values())
+    n_foreign = sum(int(round(371 * v)) for v in ForeignConfig().shares.values())
+
     scenarios = {
         "no herd (placebo)": (data.y_real, 0),
-        "own herd, 371 devices": (data.y_real + rs.price_layer(data, 371), 371),
-        "foreign herd, 371 devices": (
+        f"own herd, {n_own} devices": (data.y_real + rs.price_layer(data, 371), n_own),
+        f"foreign herd, {n_foreign} devices": (
             data.y_real + simulate_foreign(data.price, home_kw, ForeignConfig(n_devices=371))["total"],
-            371),
+            n_foreign),
     }
 
     rows = []
@@ -114,7 +120,7 @@ def main() -> None:
     }
     for label, start in windows.items():
         p = signals["no herd (placebo)"][signals["no herd (placebo)"].index.tz_convert("UTC") >= start]
-        for herd_name in ("own herd, 371 devices", "foreign herd, 371 devices"):
+        for herd_name in (f"own herd, {n_own} devices", f"foreign herd, {n_foreign} devices"):
             h = signals[herd_name][signals[herd_name].index.tz_convert("UTC") >= start]
             sep = "YES" if h.min() > p.max() else "no"
             print(f"  {label:34s} {np.nanmedian(p):13.5f} {np.nanmax(p):13.5f} "
@@ -128,7 +134,7 @@ def main() -> None:
     print(f"  {'window':34s} {'scenario':28s} {'false pos':>10s} {'true pos':>9s} {'J':>7s}")
     for label, start in windows.items():
         p = signals["no herd (placebo)"][signals["no herd (placebo)"].index >= start]
-        for scen in ("own herd, 371 devices", "foreign herd, 371 devices"):
+        for scen in (f"own herd, {n_own} devices", f"foreign herd, {n_foreign} devices"):
             h = signals[scen][signals[scen].index.tz_convert("UTC") >= start]
             for thr in (0.01, 0.015):
                 fp = float((p > thr).mean())
@@ -148,15 +154,15 @@ def main() -> None:
         for thr in (0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.04):
             fp = float((p > thr).mean())
             tps = {}
-            for scen in ("own herd, 371 devices", "foreign herd, 371 devices"):
+            for scen in (f"own herd, {n_own} devices", f"foreign herd, {n_foreign} devices"):
                 h = signals[scen][signals[scen].index.tz_convert("UTC") >= start]
                 tps[scen] = float((h > thr).mean())
             j = min(tps.values()) - fp
-            print(f"  {label:30s} {thr:10.3f} {fp:10.1%} {tps['own herd, 371 devices']:16.1%} "
-                  f"{tps['foreign herd, 371 devices']:20.1%} {j:7.3f}")
+            print(f"  {label:30s} {thr:10.3f} {fp:10.1%} {tps[f'own herd, {n_own} devices']:16.1%} "
+                  f"{tps[f'foreign herd, {n_foreign} devices']:20.1%} {j:7.3f}")
             sweep_rows.append({"window": label, "threshold": thr, "false_positive": fp,
-                                "true_positive_own": tps["own herd, 371 devices"],
-                                "true_positive_foreign": tps["foreign herd, 371 devices"],
+                                "true_positive_own": tps[f"own herd, {n_own} devices"],
+                                "true_positive_foreign": tps[f"foreign herd, {n_foreign} devices"],
                                 "youden_j": j})
     sweep = pd.DataFrame(sweep_rows)
     sweep.to_csv(ROOT / "outputs" / "study_10_recent_detection" / "threshold_sweep.csv",

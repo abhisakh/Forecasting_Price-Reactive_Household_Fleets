@@ -138,19 +138,28 @@ def main() -> None:
                                              shares={"ev_continuous": 1.0},
                                              seed=11))["total"]
 
+    # The truth is derived from the simulator's own rounding, so the label
+    # can never drift from it: simulate_mix rounds PER STRATEGY, so a request
+    # for 371 devices actually simulates 148 + 111 + 111 = 370.
+    def own_truth(n: int) -> tuple[str, dict]:
+        per = {s: int(round(n * sh)) for s, sh in rs.PRICE_SHARES.items()}
+        return sum(per.values()), {f"original {s.replace('_', ' ')}": float(v)
+                                   for s, v in per.items()}
+
+    n80, truth80 = own_truth(80)
+    n371, truth371 = own_truth(371)
+
     scenarios = {
         # name: (load the meters show, truth {family: devices})
         "no price-aware fleet (placebo)": (data.y_real, {}),
-        "80 price-aware devices": (
-            data.y_real + rs.price_layer(data, 80),
-            {"original cheapest-n": 32.0, "original threshold": 24.0, "original staggered": 24.0}),
-        "371 price-aware devices": (
-            data.y_real + rs.price_layer(data, 371),
-            {"original cheapest-n": 148.0, "original threshold": 111.0, "original staggered": 111.0}),
-        "371 foreign devices": (
+        f"{n80} price-aware devices": (
+            data.y_real + rs.price_layer(data, 80), truth80),
+        f"{n371} price-aware devices": (
+            data.y_real + rs.price_layer(data, 371), truth371),
+        "370 foreign devices": (
             data.y_real + simulate_foreign(data.price, home_kw, ForeignConfig(n_devices=371))["total"],
-            {"evcc battery": 148.0, "optimiser": 74.0, "car cheapest": 74.0,
-             "car continuous": 37.0, "car limit": 37.0}),
+            {FAMILY_OF.get(k, k): float(int(round(371 * v)))
+             for k, v in ForeignConfig().shares.items()}),
         "371 devices, none price-aware": (
             data.y_real + passive,
             {"car continuous": 371.0}),
@@ -158,8 +167,8 @@ def main() -> None:
             data.y_real + rs.price_layer(data, 40)
             + simulate_foreign(data.price, home_kw,
                                ForeignConfig(n_devices=40, shares={"ev_continuous": 1.0}, seed=13))["total"],
-            {"original cheapest-n": 16.0, "original threshold": 12.0, "original staggered": 12.0,
-             "car continuous": 40.0}),
+            {**{f"original {s.replace('_', ' ')}": float(int(round(40 * sh)))
+                for s, sh in rs.PRICE_SHARES.items()}, "car continuous": 40.0}),
     }
 
     libs = {"original 3 curves": lib_original,
@@ -235,7 +244,7 @@ def main() -> None:
     print("=" * 108)
     for libname in libs:
         print(f"\n  --- {libname} ---")
-        for scen in ["371 foreign devices", "371 devices, none price-aware"]:
+        for scen in ["370 foreign devices", "371 devices, none price-aware"]:
             d = per_fam[(per_fam.library == libname) & (per_fam.scenario == scen)]
             if d.empty:
                 continue

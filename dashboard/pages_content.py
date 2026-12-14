@@ -155,8 +155,8 @@ def northstar():
     st.caption("Three ways of estimating the hidden fleet from the same meter data. The columns to "
                "read are the phantom count (what it claims on a portfolio with no price-aware "
                "fleet) and how close the size comes to the truth.")
-    d = sel[sel.scenario.isin(["no price-aware fleet (placebo)", "371 price-aware devices",
-                               "371 foreign devices"])].copy()
+    d = sel[sel.scenario.isin(["no price-aware fleet (placebo)", "370 price-aware devices",
+                               "370 foreign devices"])].copy()
     d = d[d["family"].isna()] if "family" in d.columns else d
     libs = ["fleet library (8 curves)", "settings library (21 curves)", "original 3 curves"]
     # two panels: what it claims when the herd is there, and what it claims
@@ -167,15 +167,15 @@ def northstar():
     dets = ["A virtual battery (NNLS)", "B joint virtual battery", "C joint + forgetting"]
     short_det = ["A · NNLS", "B · joint VB", "C · + forgetting"]
     scen_label = {"no price-aware fleet (placebo)": "no price-aware fleet (phantom)",
-                  "371 price-aware devices": "371 price-aware devices",
-                  "371 foreign devices": "371 foreign devices"}
+                  "370 price-aware devices": "370 price-aware devices",
+                  "370 foreign devices": "370 foreign devices"}
     fig = make_subplots(rows=1, cols=3, subplot_titles=[short[l] for l in libs],
                         horizontal_spacing=0.08)
     for col, lib in enumerate(libs, start=1):
         sub = d[d.library == lib]
         for scen, color in (("no price-aware fleet (placebo)", GREY),
-                            ("371 price-aware devices", BLUE),
-                            ("371 foreign devices", AQUA)):
+                            ("370 price-aware devices", BLUE),
+                            ("370 foreign devices", AQUA)):
             s = sub[sub.scenario == scen].copy()
             s = s[s.claimed_devices.notna()]
             if s.empty:
@@ -211,8 +211,12 @@ def northstar():
                "510 kW was added during the measurement window. The cases below change only the "
                "fleet and the PV.")
     fig = go.Figure()
-    order = ["base (no fleet, no extra PV)", "+ PV growth only (no fleet)",
-             "+ 371 batteries", "+ batteries AND PV growth"]
+    # the order is taken from the artifact, so a renamed scenario cannot drop
+    # out of the chart (and the pandas Categorical warning cannot appear)
+    order = ["base (no fleet, no extra PV)", "+ PV growth only (no fleet)"]
+    order += [s for s in pv.scenario.unique()
+              if s not in order and "AND" not in s and "batteries" in s]
+    order += [s for s in pv.scenario.unique() if s not in order]
     for det, color in (("B joint virtual battery", BLUE), ("A virtual battery (NNLS)", GREY)):
         s = pv[pv.detector == det].copy()
         s["scenario"] = pd.Categorical(s.scenario, categories=order, ordered=True)
@@ -220,8 +224,10 @@ def northstar():
         fig.add_trace(go.Bar(x=s.scenario.astype(str), y=s.claimed_batteries.astype(float),
                              name=det, marker=dict(color=color, cornerradius=4),
                              hovertemplate="%{x}<br>claims %{y:.0f} devices<extra></extra>"))
-    fig.add_hline(y=371, line=dict(color=INK2, dash="dot", width=1.5),
-                  annotation_text="the truth: 371 devices", annotation_position="top",
+    truth_n = int(pv[pv.scenario.str.contains("batteries") & ~pv.scenario.str.contains("AND")]
+                  .true_batteries.max())
+    fig.add_hline(y=truth_n, line=dict(color=INK2, dash="dot", width=1.5),
+                  annotation_text=f"the truth: {truth_n} devices", annotation_position="top",
                   annotation_font_color=INK2)
     fig.update_layout(title="Adding PV must not add batteries", barmode="group",
                       yaxis_title="devices claimed", height=400)
@@ -246,9 +252,11 @@ def northstar():
     rsig = rsig.copy()
     rsig["day"] = pd.to_datetime(rsig["day"], utc=True)
     fig = go.Figure()
-    for scen, color in (("no herd (placebo)", GREY),
-                        ("foreign herd, 371 devices", AQUA),
-                        ("own herd, 371 devices", BLUE)):
+    own = [s for s in rsig.scenario.unique() if s.startswith("own herd")]
+    foreign = [s for s in rsig.scenario.unique() if s.startswith("foreign herd")]
+    for scen, color in ([("no herd (placebo)", GREY)]
+                        + ([(foreign[0], AQUA)] if foreign else [])
+                        + ([(own[0], BLUE)] if own else [])):
         s = rsig[rsig.scenario == scen]
         if s.empty:
             continue

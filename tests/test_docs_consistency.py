@@ -340,12 +340,18 @@ def test_the_detector_choice_comes_from_the_artifact(findings):
     # own herd to within a few per cent
     r = s[(s.library == "fleet library (8 curves)")
           & (s.detector == "B joint virtual battery")
-          & (s.scenario == "371 price-aware devices")].iloc[0]
+          & (s.scenario.str.startswith("370 price-aware"))].iloc[0]
     assert abs(r.size_error_pct) < 5.0, (
         f"the joint VB's size error on the own herd is {r.size_error_pct:.1f} %; the "
         f"write-up says +2.9 %")
     assert f"{r.claimed_devices:.1f}" in findings, (
         f"the findings should quote the joint VB's claim {r.claimed_devices:.1f}")
+    # the label must not drift from the truth: the scenario says 370 devices
+    assert r.true_devices == 370, (
+        f"the '370 price-aware devices' scenario has a truth of {r.true_devices:.0f}; "
+        f"the simulator rounds per strategy, so it must be 370")
+    assert f"{r.true_devices:.0f}" in findings, (
+        f"the findings should quote the truth {r.true_devices:.0f} devices")
 
     # the NNLS must NOT be usable: it must have a big phantom count
     nnls = s[(s.library == "fleet library (8 curves)")
@@ -375,8 +381,14 @@ def test_the_pv_confound_comes_from_the_artifact(findings):
     jvb = c[c.detector == "B joint virtual battery"].set_index("scenario")
     base = float(jvb.loc["base (no fleet, no extra PV)", "claimed_batteries"])
     pv_only = float(jvb.loc["+ PV growth only (no fleet)", "claimed_batteries"])
-    batt = float(jvb.loc["+ 371 batteries", "claimed_batteries"])
+    batt_row = jvb.loc[[s for s in jvb.index if s.startswith("+ ") and "batteries" in s
+                        and "AND" not in s]]
     both = float(jvb.loc["+ batteries AND PV growth", "claimed_batteries"])
+    batt = float(batt_row.iloc[0]["claimed_batteries"])
+    # the label must match the truth: the simulator rounds per strategy
+    assert float(batt_row.iloc[0]["true_batteries"]) == 370, (
+        f"the batteries scenario has a truth of "
+        f"{float(batt_row.iloc[0]['true_batteries']):.0f}; it must be 370")
 
     # adding the PV must not move the claim
     assert abs(pv_only - base) < 5.0, (
@@ -385,9 +397,10 @@ def test_the_pv_confound_comes_from_the_artifact(findings):
     # and with both present the claim must stay near the battery truth
     assert abs(both - batt) < 5.0, (
         f"adding PV moved the battery claim from {batt:.1f} to {both:.1f}")
-    assert abs(batt - 371) / 371 < 0.10, (
-        f"the joint detector claims {batt:.1f} devices for a 371-device herd; the "
-        f"write-up says it recovers them to within a few per cent")
+    truth = float(batt_row.iloc[0]["true_batteries"])
+    assert abs(batt - truth) / truth < 0.10, (
+        f"the joint detector claims {batt:.1f} devices for a {truth:.0f}-device herd; "
+        f"the write-up says it recovers them to within a few per cent")
 
 
 def test_the_recent_era_detection_comes_from_the_artifact(findings):
@@ -412,7 +425,9 @@ def test_the_recent_era_detection_comes_from_the_artifact(findings):
     for label, start in (("whole", "2025-09-30"), ("post-MiSpeL", "2026-10-01")):
         sub = sig[sig.day >= start]
         p = sub[sub.scenario == "no herd (placebo)"].signal_kw_per_home
-        h = sub[sub.scenario == "foreign herd, 371 devices"].signal_kw_per_home
+        foreign = [s for s in sub.scenario.unique() if s.startswith("foreign herd")]
+        assert foreign, "the signal file has no foreign-herd scenario"
+        h = sub[sub.scenario == foreign[0]].signal_kw_per_home
         assert h.min() > p.max(), (
             f"in the {label} window the herd signal ({h.min():.5f}) overlaps the "
             f"placebo ({p.max():.5f})")

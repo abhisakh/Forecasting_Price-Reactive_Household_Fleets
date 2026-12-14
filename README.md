@@ -28,7 +28,7 @@ that follow are corrections of nothing.
 | Can it name the steering software? | Yes — the five foreign families in the **exact right order** (Spearman 0.800; 1/120 by luck) | Step 15 |
 | Is it detecting the price, or just fitting a curve? | The price — price-following devices rise **18.7×** with a herd, price-independent ones **1.0×** | Step 15 |
 | What are the limits? | It recovers 83 % of the fleet when the behaviour family matches, 64 % when it does not; the threshold is fitted on this data, not validated | Step 15 |
-| **Which detector do we use?** | The **joint virtual battery**: it recovers **380.7 of 371** devices (+2.9 %) with **14.5 phantom** devices on a portfolio with no price-aware fleet. The plain NNLS virtual battery claims **177 phantom devices** and is not a detector at all | Step 16 |
+| **Which detector do we use?** | The **joint virtual battery**: it recovers **380.7 of 370** devices (+2.9 %) with **14.5 phantom** devices on a portfolio with no price-aware fleet. The plain NNLS virtual battery claims **177 phantom devices** and is not a detector at all | Step 16 |
 | Can it tell a battery from a PV plant? | Yes — adding 510 kW of real PV growth moves its claim by **0.3 devices** | Step 17 |
 | Does it still work in the 15-minute / post-MiSpeL era? | Yes, and better: with the real prices to Dec 2026, the separation is **perfect** (0 % false positives, 93–100 % true positives) — but the threshold must be re-fitted, because daily price volatility is 63.7 against 36.4 EUR/MWh | Step 18 |
 

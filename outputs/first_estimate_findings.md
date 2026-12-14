@@ -624,18 +624,22 @@ from meter readings, and they had never been compared on DETECTION rather than o
 - **C joint + forgetting** – the same, but old training days count less.
 
 **The verdict: B, the joint virtual battery.** On the fleet library it recovers **380.7 of 370**
-devices on the 371-device own herd (**+2.9 %**), against NNLS's 436.2 (**+17.9 %**), and it is the
-only detector that keeps a low phantom count on the no-fleet case.
+devices on the own herd (**+2.9 %**), against NNLS's 436.2 (**+17.9 %**), and it is the only
+detector that keeps a low phantom count on the no-fleet case.
 
-| Library | Detector | phantom (no price-aware fleet) | 371 own devices | 371 foreign devices |
+*(The scenario asks for 371 devices and 370 are simulated: `simulate_mix` rounds PER STRATEGY —
+148 cheapest-n + 111 threshold + 111 staggered. The script derives the truth from that same
+rounding, so the label cannot drift from it.)*
+
+| Library | Detector | phantom (no price-aware fleet) | 370 own devices | 370 foreign devices |
 |---|---|---|---|---|
 | original 3 curves | A NNLS | 0.0 | 285.8 (−22.8 %) | 0.0 (−100 %) |
 | original 3 curves | **B joint VB** | **0.3** | 309.5 (−16.4 %) | 28.5 (−92.3 %) |
 | fleet library (8) | A NNLS | **177.1** | 436.2 (+17.9 %) | 268.6 (−27.4 %) |
-| fleet library (8) | **B joint VB** | **14.5** | **380.7 (+2.9 %)** | 170.5 (−53.9 %) |
+| fleet library (8) | **B joint VB** | **14.5** | **380.7 of 370 (+2.9 %)** | 170.5 (−53.9 %) |
 | fleet library (8) | C joint + forgetting | 29.7 | 391.0 (+5.7 %) | 191.7 (−48.2 %) |
 | settings library (21) | A NNLS | skipped | skipped | skipped |
-| settings library (21) | **B joint VB** | 29.4 | 385.7 (+4.2 %) | **230.1 (−37.8 %)** |
+| settings library (21) | **B joint VB** | 29.4 | 385.7 of 370 (+4.2 %) | **230.1 (−37.8 %)** |
 | settings library (21) | C joint + forgetting | 50.9 | 398.7 (+7.8 %) | 251.4 (−32.1 %) |
 
 Three findings:
@@ -654,7 +658,8 @@ Three findings:
 3. **Forgetting (C) helps only where the herd is changing** — it is worse on every static
    scenario, and its value is adaptation speed (Study E), which this static test cannot see.
 
-**The mix, on the 371-device foreign herd** (claimed/true per family):
+**The mix, on the foreign herd** (claimed/true per family; the truth sums to 370 for the same
+per-strategy rounding reason):
 
 | Family | truth | fleet library + B | settings library + B |
 |---|---|---|---|
@@ -680,9 +685,9 @@ The four cases, with the same meters and only the fleet and the PV changing:
 | Case | A NNLS claims | **B joint VB claims** | truth |
 |---|---|---|---|
 | base (no fleet, no extra PV) | 177.1 | **14.5** | 0 |
-| + 371 batteries | 436.2 | **380.7** | 371 |
+| + 370 batteries | 436.2 | **380.7** | 370 |
 | + PV growth only, no fleet | 179.9 | **14.8** | 0 |
-| + batteries AND PV growth | 470.5 | **381.4** | 371 |
+| + batteries AND PV growth | 470.5 | **381.4** | 370 |
 
 **Adding 510 kW of PV moves the joint detector's claim by 0.3 devices (14.5 → 14.8) and its
 battery count by 0.7 (380.7 → 381.4).** The NNLS detector, by contrast, inflates from 436 to 470
@@ -709,9 +714,10 @@ day-ahead prices to 2026-12-09**, with the **real load shifted 104 weeks** onto 
   volatility is **63.7 EUR/MWh** in the recent era against **36.4** on the feeders, and a more
   volatile price makes ordinary load look more price-responsive. **The threshold has to move with
   the market** — a supplier must re-fit it, not copy it.
-- The learned device counts: **360.9 of 371** on the own herd (97 %), and 177.8 of 371 (48 %) on
+- The learned device counts: **360.9 of 370** on the own herd (97 %), and 177.8 of 370 (48 %) on
   the foreign herd — the foreign herd uses software the fleet library does not contain, which is
-  the same limitation Step 16 quantifies.
+  the same limitation Step 16 quantifies. (As in Step 16, 371 is requested and 370 simulated,
+  because the rounding is per strategy.)
 
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
