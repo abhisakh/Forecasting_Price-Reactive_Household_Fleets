@@ -68,13 +68,25 @@ def northstar():
                         horizontal_spacing=0.09)
     for col, (lib, _) in enumerate(LIBPANEL, start=1):
         sub = daily[daily.library == lib]
+        # the axis names of THIS subplot: an explicit xref/yref overrides the
+        # row/col, so it must be the one for the panel being drawn
+        xr, yr = ("x", "y") if col == 1 else ("x2", "y2")
         # that library's own placebo ceiling, drawn as the bar it must clear
         pl = sub[sub.scenario == "no herd (placebo)"].signal_kw_per_home
+        weakest = sub[sub.scenario == "own herd, 80 devices"].signal_kw_per_home
         if len(pl):
             fig.add_hline(y=float(pl.max()), line=dict(color=GREY, dash="dot", width=1.5),
+                          row=1, col=col)
+        if len(pl) and len(weakest):
+            # the point of the figure: shade the empty band between the
+            # placebo ceiling and the weakest herd, and label it
+            fig.add_hrect(y0=float(pl.max()), y1=float(weakest.min()),
+                          fillcolor=AQUA, opacity=0.10, line_width=0,
                           row=1, col=col,
-                          annotation_text=f"this library's placebo ceiling ({pl.max():.4f})",
-                          annotation_position="bottom right", annotation_font_color=INK2)
+                          annotation_text=f"no herd above, herd below — "
+                                          f"the gap is {weakest.min() / pl.max():.1f}x",
+                          annotation_position="top left",
+                          annotation_font=dict(color=INK2, size=10))
         for scen, c, dash in SERIES:
             s = sub[sub.scenario == scen]
             if s.empty:
