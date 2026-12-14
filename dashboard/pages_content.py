@@ -485,7 +485,64 @@ def northstar():
                                  x=0.05, xanchor="left", y=0.99))
     fig.update_annotations(font=dict(size=12))
     show(fig, intra[["scenario", "A_magnitude", "B_price_spread", "C_price_corr"]], key="ns11")
-    takeaway("The magnitude separates every price-aware herd from the placebo with no overlap — "
+    # ------------------------------------------------ real battery count
+    ident = D.csv("study_14_real_battery_count/identifiability.csv")
+    sweep = D.csv("study_14_real_battery_count/regularisation_sweep.csv")
+    claims14 = D.csv("study_14_real_battery_count/claims.csv")
+    if ident is None or sweep is None:
+        return _missing("outputs/study_14_real_battery_count/")
+
+    st.subheader("11. Can the model count the REAL batteries?")
+    st.caption("Every battery in this portfolio sits in a house with PV — 25 of the 26 feeders "
+               "have PV at least as large as their battery, and not one has a battery without PV. "
+               "So the model needs a curve for a PV-coupled self-consumption battery: one that "
+               "fills from its own roof. The metadata says 552.4 kW of installed battery, which is "
+               "55 to 110 devices. Can the model find that number from the meters alone?")
+    id_sorted = ident.sort_values("r2_in_normal_span", ascending=False)
+    fig = make_subplots(rows=1, cols=2, subplot_titles=[
+        "Is each curve identifiable? (R² inside the normal forecast's span)",
+        "The same data, only the ridge penalty changed"], horizontal_spacing=0.06)
+    fig.add_trace(go.Bar(x=id_sorted["family"], y=id_sorted["r2_in_normal_span"],
+                         marker=dict(color=[ORANGE if v > 0.8 else BLUE
+                                            for v in id_sorted["r2_in_normal_span"]]),
+                         hovertemplate="%{x}: R² %{y:.3f}<extra></extra>"), row=1, col=1)
+    fig.add_hline(y=0.8, line_dash="dot", line_color=ORANGE, row=1, col=1)
+    fig.add_annotation(text="above 0.8: the weight is not a device count", showarrow=False,
+                       xref="x domain", yref="y", x=0.0, y=1.06, xanchor="left",
+                       font=dict(size=10, color=ORANGE), row=1, col=1)
+    ctl = sweep[sweep.scenario.str.contains("55 simulated")].sort_values("lam_e").reset_index(drop=True)
+    pen_txt = list(ctl["penalty_label"]) if "penalty_label" in ctl.columns else \
+        ["none (the repo's method)" if v == 0 else f"{v:g}" for v in ctl["lam_e"]]
+    pen_txt = [t.replace("none (the repo's method)", "none") for t in pen_txt]
+    fig.add_trace(go.Scatter(x=list(range(len(ctl))), y=ctl["pv_median"], mode="lines+markers",
+                             name="55 simulated PV batteries", line=dict(color=BLUE),
+                             customdata=pen_txt,
+                             hovertemplate="%{customdata}: %{y:,.0f} devices<extra></extra>"),
+                  row=1, col=2)
+    fig.add_annotation(text="the real meters: 0 devices at every penalty level",
+                       showarrow=False, xref="x2 domain", yref="y2 domain", x=0.5, y=0.06,
+                       xanchor="center", font=dict(size=10, color=ORANGE), row=1, col=2)
+    fig.update_yaxes(type="log", row=1, col=2,
+                     tickvals=[1, 10, 100, 1000, 10000, 100000],
+                     ticktext=["1", "10", "100", "1k", "10k", "100k"])
+    fig.update_xaxes(tickvals=list(range(len(ctl))), ticktext=pen_txt, row=1, col=2,
+                     title_text="ridge penalty on the curve columns (none = the repo's method)")
+    fig.update_layout(height=430, margin=dict(t=70, b=60, l=60, r=20),
+                      title=dict(text="The count is not identified: it moves 17,000× on the penalty alone",
+                                 x=0.05, xanchor="left", y=0.99))
+    show(fig, ident, key="ns12")
+    takeaway("No, the count is not identifiable, and the reason is measured rather than guessed. "
+             "The normal forecast already uses the PV forecast and the quarter-hour calendar, so "
+             "88 % of the PV-battery curve lies inside its span (left) — the weight on it is not "
+             "determined by the data. Change nothing but the ridge penalty and the same answer "
+             "moves from 0 to 53,588 devices for a 55-device herd (right). The price-driven "
+             "curves are in far better shape (R² 0.31–0.53), because the normal forecast uses "
+             "no prices at all, and the 80-device price-controlled herd is recovered. So the "
+             "detector's scope is the grid-charged, price-following fleet — which is the one "
+             "that can move the settlement price — and a PV-coupled self-consumption battery is "
+             "not separately identifiable from the grid side.")
+
+    takeaway("The daily magnitude separates every price-aware herd from the placebo with no overlap — "
              "so taking one number a day does NOT lose the detection. But it also fires on a PASSIVE "
              "herd (371 devices on a fixed clock, no price response at all): the passive herd sits "
              "above the placebo's ceiling, because the magnitude cannot tell a fleet from a "

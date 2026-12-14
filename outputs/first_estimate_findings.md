@@ -922,6 +922,95 @@ from a passive one perfectly, and A cannot. **A passive herd — batteries on a 
 that charge on a clock — is exactly the case the project must not confuse with a price herd, and
 the daily magnitude confuses it.** The price-following spread is the statistic that does not.
 
+## Step 22 – can the model COUNT the real batteries? (`study_14_real_battery_count.py`)
+The question in one line: **the metadata says how many batteries this portfolio has — can the
+model, looking only at the meters, find that number?**
+
+**Why a new library family was needed.** Every battery in the FeederBW portfolio sits in a house
+with PV: 25 of the 26 feeders have PV ≥ their battery power (median PV/battery ratio 2.31) and
+**not one feeder has a battery without PV**. A PV-coupled battery fills from its own roof, so it
+barely touches the grid — it cuts the midday export and covers the evening import. The library
+had no curve for that behaviour (`strategies.py` already had `self_consumption`; the library
+excluded it), so the model could not have found them.
+
+**The ground truth:** 552.4 kW of installed battery in 25 feeders; a household battery is 5–10 kW,
+so the fleet is **55–110 devices**.
+
+**The new family** `pv_batt_fleet` is built from the population's own installed PV per home and
+household consumption per home — public metadata a supplier already has — and from **no battery
+data at all**. The device count is never used to build it; the count is what the study measures.
+
+### The answer: NO — and the reason is measurable
+
+**1. The count is not identified by the data.** A curve's weight is only a device count if the
+curve carries something the normal forecast does not already have. Measuring R² of each curve
+regressed on the normal forecast's features:
+
+| family | R² inside the normal span | curve kW/device | outside the span kW/device |
+|---|---|---|---|
+| `ev_continuous_fleet` | **0.9755** | 0.4854 | 0.0697 |
+| **`pv_batt_fleet`** | **0.8827** | 0.0697 | 0.0246 |
+| `staggered` | 0.5312 | 0.7796 | 0.7266 |
+| `ev_limit_fleet` | 0.5072 | 0.4854 | 0.4083 |
+| `optimizer_fleet` | 0.4275 | 0.1905 | 0.2056 |
+| `cheapest_n` | 0.4192 | 0.7360 | 0.9131 |
+| `ev_cheapest_fleet` | 0.3842 | 0.5428 | 0.5553 |
+| `batt_fleet` | 0.3652 | 0.3324 | 0.3115 |
+| `threshold` | 0.3120 | 0.6172 | 0.8835 |
+
+The normal forecast already uses the PV forecast and the quarter-hour calendar, so 88 % of the
+PV-battery curve is inside its span. Only the 0.0246 kW/device that is left outside is
+identifiable, and the weight that multiplies it is not determined by the data.
+
+**2. The count moves by 17,000× with the regularisation alone** (same data, same library, only
+the ridge penalty on the curve columns changed):
+
+| penalty on the curve columns | real meters | control: 55 simulated PV batteries |
+|---|---|---|
+| none (the repo's method) | **0.0** (max 863.7) | **53,588** |
+| 1e-4 | **0.0** (max 17.9) | 2,845 |
+| 1e-2 | **0.0** (max 0.2) | 30.6 |
+| 1e-1 | **0.0** (max 0.0) | 3.1 |
+
+**3. The median daily claim on the real meters is 0.0 devices** — the model claims no PV-coupled
+fleet. The mean was 73.2, and that was an artefact: a few blown-up days drag the mean up while
+the median stays at zero.
+
+**4. The price-driven families are fine.** The control with 80 price-steered batteries is
+recovered as 26.7 (`cheapest_n`) + 11.3 (`threshold`) + 26.1 (`staggered`) + 6.2 + 5.8. The
+machinery finds price fleets; it cannot find PV batteries, and the difference is identifiability,
+not effort.
+
+**5. Per feeder (26 separate fits):** the 25 battery feeders claim 1.2–17.6 devices (median
+4.5); **the one feeder with no battery claims 9.7 devices** — among the highest. corr(claimed,
+`batteries_kW`) is +0.523, but corr(`batteries_kW`, `PV_systems_kW`) is +0.620, so the two
+labels are themselves correlated and a per-feeder test cannot separate them; corr(claimed,
+homes) is −0.303, which is not what a device count should do.
+
+### What this changes
+
+**The detector's scope must be stated as: it identifies grid-charged, price-following fleets.**
+That is the economically relevant scope — a PV-coupled battery mostly serves its own house,
+while the fleet that can move the settlement price is the grid-charging one. The claim is
+therefore unchanged, and sharper.
+
+**And a pre-existing weakness surfaced, which matters for the detection figure.**
+`ev_continuous_fleet` is **97.6 % inside the normal span** — more degenerate than the new PV
+curve — because a continuous charger is nearly a flat load. On the real meters the model's whole
+claim is **13.1 devices on `ev_continuous_fleet`** and 0.0–0.8 on the other seven families. So
+the "the model invents 14.5 phantom devices on the placebo" result is, to first order, "the model
+puts an unidentified weight on a flat-load curve": excluding that curve the placebo's phantom
+count is **≈0.9 devices**. The detection figure's placebo band is therefore too pessimistic, and
+the thresholds fitted against it (0.01 and 0.015 in the recent-era study) are too low.
+
+**Two ways to close that**, and this is a decision for the owner:
+- **a reporting rule** (cheap, no method change): report device counts only for curves with
+  R² below a threshold, and mark the rest *not identifiable*. The placebo's phantom count then
+  reads ≈0.9 devices instead of 14.5, and the detection claim gets stronger.
+- **a method change** (expensive): penalise the curve columns, so every count is identified.
+  This changes the fit itself, so every threshold, band and number in this document has to be
+  re-measured rather than re-stated.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

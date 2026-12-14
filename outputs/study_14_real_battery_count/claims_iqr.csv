@@ -1,0 +1,5 @@
+scenario,cheapest_n_iqr,threshold_iqr,staggered_iqr,batt_fleet_iqr,optimizer_fleet_iqr,ev_cheapest_fleet_iqr,ev_continuous_fleet_iqr,ev_limit_fleet_iqr,pv_batt_fleet_iqr
+real meters only (no simulated herd),0.000,1.004,0.120,1.820,1.403,0.807,7.564,2.843,109.082
+control: + 55 simulated PV batteries,0.952,3.169,10.068,7.937,2.232,1.648,29.093,4.435,904.059
+control: + 110 simulated PV batteries,5.724,5.407,21.970,33.386,19.702,2.005,32.506,6.202,4351.462
+control: + 80 price-steered batteries,1.763,2.992,4.053,11.700,6.210,1.693,7.486,3.946,174.790

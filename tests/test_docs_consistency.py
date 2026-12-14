@@ -584,6 +584,52 @@ def test_the_intraday_finding_comes_from_the_artifact(findings):
             f"placebo with no overlap")
 
 
+def test_the_real_battery_count_conclusion_is_backed_by_the_artifact(findings):
+    """Step 22: the PV-coupled battery count must come out NOT identified."""
+    out = ROOT / "outputs" / "study_14_real_battery_count"
+    for name in ("claims.csv", "identifiability.csv", "regularisation_sweep.csv", "per_feeder.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_14_real_battery_count.py")
+
+    ident = pd.read_csv(out / "identifiability.csv")
+    flat = findings.replace(" ", "").replace("\u00a0", "")
+
+    # the PV-coupled battery curve must be (near-)degenerate: its weight is
+    # not a device count, so the count is not identified
+    pv = ident[ident.family == "pv_batt_fleet"]
+    assert len(pv) == 1, "the artifact has no pv_batt_fleet family"
+    r2 = float(pv["r2_in_normal_span"].iloc[0])
+    assert r2 > 0.8, (
+        f"the write-up says the PV battery curve is 88 % inside the normal span "
+        f"(R2 {r2:.4f} must be above 0.8)")
+    assert f"{r2:.4f}" in flat, f"the findings should quote R2 {r2:.4f}"
+
+    # and the continuous EV charger must be the worst of them
+    worst = ident.sort_values("r2_in_normal_span", ascending=False).iloc[0]
+    assert worst["family"] == "ev_continuous_fleet", (
+        f"the write-up says ev_continuous_fleet is the most degenerate curve, but the artifact "
+        f"puts {worst['family']} first")
+
+    # the count must move with the regularisation alone - that is what makes it unidentifiable
+    sweep = pd.read_csv(out / "regularisation_sweep.csv")
+    ctl = sweep[sweep.scenario.str.contains("55 simulated")]
+    assert len(ctl) >= 3, "the sweep must have several penalty levels"
+    assert ctl["pv_median"].max() / max(ctl["pv_median"].min(), 1e-9) > 100, (
+        "the write-up says the count swings by more than 100x on the regularisation alone")
+
+    # and on the real meters the model must claim no PV-coupled fleet
+    claims = pd.read_csv(out / "claims.csv", index_col=0)
+    real = claims.loc["real meters only (no simulated herd)"]
+    assert float(real["pv_batt_fleet"]) == 0.0, (
+        f"the write-up says the median claim on the real meters is 0.0, got "
+        f"{real['pv_batt_fleet']}")
+    # while the price-driven families are found: the 80-device price control
+    ctrl = claims.loc["control: + 80 price-steered batteries"]
+    price_cols = [c for c in ctrl.index if c != "pv_batt_fleet"]
+    assert float(ctrl[price_cols].sum()) > 40, (
+        "the write-up says the price-driven control is recovered; the artifact does not show it")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"

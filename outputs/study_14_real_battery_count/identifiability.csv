@@ -1,0 +1,10 @@
+family,r2_in_normal_span,curve_kW_per_device,outside_span_kW_per_device
+cheapest_n,0.419239,0.736025,0.913055
+threshold,0.311974,0.617202,0.883523
+staggered,0.531162,0.779574,0.726608
+batt_fleet,0.365207,0.332398,0.311513
+optimizer_fleet,0.427485,0.190496,0.205632
+ev_cheapest_fleet,0.384161,0.542847,0.555289
+ev_continuous_fleet,0.975546,0.485388,0.069709
+ev_limit_fleet,0.507230,0.485388,0.408337
+pv_batt_fleet,0.882685,0.069725,0.024568

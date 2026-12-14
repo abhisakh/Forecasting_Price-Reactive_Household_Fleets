@@ -1,0 +1,9 @@
+lam_e,penalty_label,scenario,pv_median,pv_max,price_median
+0.0000,none (the repo's method),real meters only (no simulated herd),0.0000,863.6963,18.7738
+0.0000,none (the repo's method),control: + 55 simulated PV batteries,53587.7019,54923.9124,31.8719
+0.0001,1e-4,real meters only (no simulated herd),0.0000,17.8580,15.2318
+0.0001,1e-4,control: + 55 simulated PV batteries,2844.7252,5173.0085,589.3643
+0.0100,1e-2,real meters only (no simulated herd),0.0000,0.1984,2.0550
+0.0100,1e-2,control: + 55 simulated PV batteries,30.6212,58.4503,209.9302
+0.1000,1e-1,real meters only (no simulated herd),0.0000,0.0206,0.3126
+0.1000,1e-1,control: + 55 simulated PV batteries,3.0955,6.0042,36.1809

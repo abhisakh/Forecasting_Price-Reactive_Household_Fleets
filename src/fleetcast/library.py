@@ -156,6 +156,41 @@ def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int
     return cols
 
 
+def build_pv_battery_fleet(price: pd.Series, pv_fc_mw: pd.Series,
+                           pv_kwp_per_home: np.ndarray, house_kwh_per_home: np.ndarray,
+                           n_per_family: int = 60, seed: int = 999,
+                           cap_kwh: float = 10.0, pmax_kw: float = 5.0, eta: float = 0.95) -> pd.Series:
+    """A PV-coupled SELF-CONSUMPTION battery fleet, kW per device (+ = import).
+
+    A household with PV fills its battery from its own roof, so it is barely visible on the
+    grid: charging on the surplus cuts the midday export, discharging into the house cuts the
+    evening import. The grid effect is therefore p_in - p_out, which is what the battery engine
+    already returns: charging on a surplus RAISES import-minus-export (less export), discharging
+    into the house LOWERS it (less import).
+
+    The fleet is built from the POPULATION's own installed PV per home and household
+    consumption per home - both public metadata a supplier already has - and from no battery
+    data at all. The curve is a property of the population, so it is rebuilt per portfolio
+    rather than hard-coded; the DEVICE COUNT is never used here, which is what the study
+    measures.
+    """
+    from .strategies import MixConfig, desires, home_profiles
+    pv_per_kwp, load_shape = home_profiles(price.index, pv_fc_mw, None)
+    rng = np.random.default_rng(seed)
+    cfg = MixConfig()
+    n_pv, n_house = len(pv_kwp_per_home), len(house_kwh_per_home)
+    # one device per sampled home; the engine runs the whole fleet in one pass
+    kwp = np.asarray([pv_kwp_per_home[i % n_pv] for i in range(n_per_family)], dtype=float)
+    kwh = np.asarray([house_kwh_per_home[i % n_house] for i in range(n_per_family)], dtype=float)
+    cap = np.full(n_per_family, cap_kwh)
+    pmax = np.full(n_per_family, pmax_kw)
+    pv_kw = pv_per_kwp[:, None] * kwp[None, :]
+    house_kw = load_shape[:, None] * (kwh / 8766.0)[None, :]
+    d_in, d_out = desires("self_consumption", price, cap, pmax, eta, rng, cfg, pv_kw, house_kw)
+    grid = _run(d_in, d_out, cap, pmax, eta, 0.5)
+    return pd.Series(grid.mean(axis=1), index=price.index, name="pv_batt_fleet")
+
+
 def without(lib: pd.DataFrame, family: str) -> pd.DataFrame:
     """The library without every curve of one family (works for default and grid libraries)."""
     if family in FLEET_FAMILIES and FLEET_FAMILIES[family] in lib.columns:
