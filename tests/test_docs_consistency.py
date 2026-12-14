@@ -772,6 +772,29 @@ def test_the_portfolio_size_ladder_matches_the_artifact(findings, readme):
             f"the README must quote the residual {quoted} % for {h} homes")
 
 
+def test_the_weave_price_aware_numbers_match_the_artifact(findings, readme):
+    """Step 19: the real-meter price-aware tail."""
+    per = pd.read_csv(ROOT / "outputs" / "study_19_weave_dynamic_tariff" / "per_feeder.csv",
+                      index_col=0)
+    per = per[per.days >= 60]
+    assert len(per) > 80_000, "the Weave population should be tens of thousands of feeders"
+    # most feeders land at chance in the day's cheapest hours
+    assert abs(per.share6_mean.median() - 6 / 24) < 0.03, (
+        "the median feeder must land near chance in the day's cheapest hours")
+    # and a tail does not
+    assert per.share6_mean.max() > 0.45, "there must be a price-aware tail"
+    assert per.disc_mean.max() > 0.12, "the tail must earn a real discount"
+
+    def _flat(text: str) -> str:
+        return text.replace("**", "").replace("\u2212", "-")
+
+    for v in ("90,075", "0.239", "0.559", "-1.7", "18.0", "0.9934", "16,648",
+              "4,829", "6.9 kWh", "3.68 kW", "8.26", "140 standalone"):
+        assert v in _flat(findings), f"the findings must quote {v}"
+    for v in ("90,075", "40\u201356", "18 %", "8.3 kW"):
+        assert v in _flat(readme), f"the README must quote {v}"
+
+
 def test_the_market_side_counterpart_is_cited_correctly(findings, readme):
     """Step 25: the Fraunhofer ISE reference and the scope numbers."""
     flat = findings.replace(" ", "").replace("\u00a0", "").replace("\u2212", "-")

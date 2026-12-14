@@ -1223,6 +1223,80 @@ Note also that the German 20-home portfolio fits *better* (R² 0.72) than the Ir
 its own load, and 20 households with a battery each is a far noisier portfolio than 20
 German households without.
 
+## Step 19 – real meters, real prices: the Weave smart-meter data
+
+After the StoreNet null (Step 26) the question was whether the phenomenon exists in real
+data at all. It does — and the dataset is the **Weave smart meter data** (Centre for AI and
+Climate + CEIMIA): every GB smart meter, aggregated to LV feeder, at half-hourly settlement
+periods, with the number of active meters behind the feeder and the meter's active import
+in Wh. It is publicly readable from S3 as monthly parquet files.
+
+**What is in it.** 92,544 LV feeders with 2.2 million meters in the SSEN region alone
+(Scotland and north-east England). The monthly files cover 2024-01 → 2026-08: the whole GB
+to January 2025, SSEN only after that. The import series is **import-only**, so a battery
+shows up as extra import and a PV house does not subtract from it. The bucket also carries
+the **MCS register** (see below), which no other dataset has.
+
+**The market matters here.** In the GB market of Jun–Aug 2026 the cheapest hours are the
+**afternoon**, not the night: on 1 August the cheapest hour is 14:00 at 55.6 €/MWh while
+20:00 costs 175.9. So every statistic below is defined against *the day's own cheapest
+hours*, not a fixed clock window — the same discipline the StoreNet analysis forced.
+
+**The day alignment is derived, not assumed.** The accumulator stores day offsets, so the
+calendar date is recovered by matching: the population's mean price paid on a day is a
+direct measurement of that day's market, and correlating it against the daily mean price
+over every candidate start date picks **2026-06-01 with a correlation of 0.9934**.
+
+**The population (90,075 feeders with 60+ days).**
+
+| statistic | median | 99 % | 99.9 % | max |
+|---|---|---|---|---|
+| share of the day's import in the day's 6 cheapest hours (chance 0.250) | 0.239 | 0.321 | 0.404 | 0.559 |
+| price discount against the day's mean price | −1.7 % | +2.9 % | +8.4 % | +18.0 % |
+
+Most feeders land at chance ✓ and earn no discount (they use power at the evening peak) ✓.
+**A thin tail does not**: a few hundred feeders put 40–56 % of their import into the day's
+cheapest hours and pay up to **18 %** less than the day's average. And the two go together:
+the scatter of share against discount is a clean positive slope — the feeders that
+concentrate in the cheap hours really do pay less.
+
+**What the candidates look like.** They are small feeders (5–10 meters) whose import is
+almost nothing overnight and a block in the middle of the day, discharging into the
+evening peak:
+
+| | 00 h | 08 h | **12 h** | 16 h | 18 h | 22 h |
+|---|---|---|---|---|---|---|
+| the candidates (5 feeders, kW) | 0.46 | 1.57 | **8.26** | 4.60 | 1.19 | 0.48 |
+| an ordinary feeder (control, kW) | 9.44 | 9.02 | 11.09 | 10.37 | 11.67 | 11.23 |
+
+The control is flat and lands at chance (share 0.24, discount −2.8 %). The candidates'
+block sits inside the day's cheapest window **and moves with it from day to day** — the
+figure shows the block following the shaded window across four days.
+
+**The cross-check with the simulation.** Our library rebuilt with the **GB** price (the same
+code, the same device sizes) gives a price-steered device that charges at the midday dip
+(2.58 kW at 12:00) and discharges into the evening peak (−3.80 kW at 18:00) — **the same
+shape as the real candidates** ✓✓ — while ordinary feeders have neither. One difference:
+our simulated device *also* charges overnight (the GB night dip), which the real candidates
+do not.
+
+**The battery label (the MCS register).** The bucket also holds the MCS register: **16,648
+GB household batteries**, of which **4,829 are standalone** (not co-located with PV) and
+**11,819 are PV-coupled** — the same 70/30 split as the German portfolio's (all PV-coupled)
+and the Irish one (56 % grid-charged). Median **6.9 kWh** usable and **3.68 kW** — so our
+library's device (9–11 kWh, 4.5–5.5 kW) is about **1.35× too big**, and a device count
+fitted with our sizes would overstate the real number by that factor.
+
+**What this does and does not settle.** It settles the existence question: *real
+households importing power in the middle of the day, in the day's cheapest hours, moving
+with them, and paying less than the day's average* — at national scale, in real meters,
+against a real market. It does **not** settle the battery question: the MCS register ends
+in 2024 (before the dynamic-tariff era), and the SSEN area holds only **140 standalone
+batteries out of 2.2 million meters**, so the price-aware tail in this data is
+overwhelmingly **EV charging and dynamic-tariff consumption, not batteries**. For the
+battery claim the cross-check is therefore against the *simulation's shape*, not against a
+labelled battery.
+
 ## Step 25 – the market-side counterpart: what a fleet of a given size does to the price
 There is a recent, directly comparable body of work on the **forward** question, and it is worth
 naming because it fixes our scope precisely.
