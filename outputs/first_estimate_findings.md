@@ -1119,6 +1119,65 @@ series is recoverable from the measured flows (import = consumption + charge −
 discharge), so the model can be given the meter series alone and asked to recover the
 classification.
 
+## Step 25 – the market-side counterpart: what a fleet of a given size does to the price
+There is a recent, directly comparable body of work on the **forward** question, and it is worth
+naming because it fixes our scope precisely.
+
+**Fraunhofer ISE**, *Simulated Day-Ahead Prices with Additional Battery Storage — Description of the
+Method* (L. Gandhi, v1.0, 24 Sep 2026), the method behind the Energy-Charts page
+**["Simulated spot market prices"](https://www.energy-charts.info/charts/price_spot_market_simulated/chart.htm?l=en)**.
+It re-clears the real EPEX SPOT day-ahead auction for the bidding zone DE-LU with an **additional**
+BESS fleet bidding into it: the fleet is dispatched as a large number of small units without market
+power (a competitive equilibrium, solved with Frank–Wolfe and an exact dynamic-programming
+subproblem), the **block orders** are re-cleared with a mixed-integer program per delivery day, and
+the **cross-zonal exchange** responds through a per-MTU import response curve built from public JAO
+and ENTSO-E capacities. The fleet's effective power on the day-ahead market is 0.1–20 GW in 100
+levels, storage duration 2–6 h, efficiency 86 %, degradation 10 €/MWh, state of charge 50 % at the
+week boundary.
+
+**The two questions run in opposite directions:**
+
+| | Fraunhofer ISE | this project |
+|---|---|---|
+| direction | **price given a fleet** | **fleet given the meters** |
+| the fleet | an **input**: idealised, homogeneous, perfect foresight, no market power | an **unknown**: inferred from real meter readings, with heterogeneity and imperfect control |
+| the data | published order curves, block-order files, exchange capacities | household smart meters, day-ahead price, PV forecast |
+| output | a new price series, fleet profit, state of charge, cycles | the claimed fleet size per behaviour family, its price and charging signature, and the market consequences |
+
+**Where the market-side answer is better than ours.** If the question is "what price would have
+resulted from a fleet of N", the Energy-Charts tool is the right instrument and we should cite it
+rather than re-derive a cruder version. They also do things we do not: EUPHEMIA block-order
+re-clearing, per-MTU cross-zonal response curves with headroom saturation, and a genuine
+competitive-equilibrium dispatch rather than simulated behaviour curves.
+
+**Why it does not settle our question.** Their smallest fleet is 0.1 GW = 100 MW. Our herd is
+371 devices ≈ **0.29 MW**, about **300× below their smallest fleet**. A distributed household fleet's
+forecast errors do not reach the day-ahead auction; they land in the **reBAP**, which is where Step 14
+computed the thresholds (7,642 devices at 100 % unplanned, 15,283 at 50 %). So the two are
+complementary rather than competing: their tool quantifies the price effect at **market scale**, ours
+infers the fleet at **household scale** and prices the consequence in the market that a household
+fleet actually reaches. (At our *price-moving* threshold, 7,642 devices ≈ 38 MW and 15,283 ≈ 76 MW —
+within a factor of 1.3 to 3 of their smallest fleet, so their day-ahead tool becomes relevant
+exactly where our herd starts to matter.)
+
+**And the gap they leave open is ours.** Two things their own document is explicit about:
+1. **The fleet is assumed, never inferred.** Their method cannot say whether a fleet exists in a set
+   of meters, cannot report a fleet's size per behaviour family, and cannot distinguish a
+   price-aware device from a passive one. That is the whole of the north star.
+2. **They hold the other bids fixed.** Their Limitation 3: *"existing BESS and flexible loads bid on
+   the basis of the expected price differences within the day, and a changed price profile changes
+   their bids"* — so the reaction of a price-aware fleet to the new price is excluded. That reaction
+   is what the gated hybrid of Step 9 is about.
+
+Their own reference [3] is the peer-reviewed version of their question — Gottfried and Müller,
+*Energy Policy* 217 (2026) 115461; [9] is Fraunhofer IEE's 10–40 GW study; [10] is Frontier
+Economics' long-term view, where batteries displace gas plants and the price effect is only ~1 €/MWh.
+
+**What this changes in our own work.** Step 14's thresholds assume the market reacts only through the
+reBAP. That assumption must now be stated as a limitation rather than left implicit — and it is a
+*stronger* statement of our scope than the one we had: a household fleet of 371 devices cannot move
+the day-ahead auction at all.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

@@ -724,6 +724,23 @@ def test_the_storenet_price_response_comes_from_the_artifact(findings):
         assert v in flat, f"the findings should quote {v}"
 
 
+def test_the_market_side_counterpart_is_cited_correctly(findings, readme):
+    """Step 25: the Fraunhofer ISE reference and the scope numbers."""
+    flat = findings.replace(" ", "").replace("\u00a0", "").replace("\u2212", "-")
+    rflat = readme.replace(" ", "").replace("\u00a0", "").replace("\u2212", "-")
+    url = "https://www.energy-charts.info/charts/price_spot_market_simulated/chart.htm?l=en"
+    assert url in findings, "the findings must link the Energy-Charts simulated price page"
+    assert url in readme, "the README must link the Energy-Charts simulated price page"
+
+    # their smallest fleet against ours: 0.1 GW = 100 MW, our herd 0.29 MW
+    for v in ("0.1GW", "100MW", "0.29MW", "300"):
+        assert v in flat, f"the findings should quote {v}"
+
+    # and the direction of each question, so the scope cannot be misread
+    assert "pricegivenafleet" in flat and "fleetgiventhemeters" in flat, (
+        "the findings must state that the two questions run in opposite directions")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"

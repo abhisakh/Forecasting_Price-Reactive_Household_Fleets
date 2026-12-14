@@ -34,6 +34,7 @@ that follow are corrections of nothing.
 | **Does taking one number per day lose the charging and discharging?** | Not for detection — the daily magnitude separates every price-aware herd from the placebo with no overlap. But it also fires on a **passive** herd (371 devices on a fixed clock), because a magnitude cannot tell a fleet from a price-driven one. The price-following spread gives a **50× gap** for a price-aware herd and correctly rejects the passive one | Step 21 |
 | **Which TYPES of battery does it find, and how many?** | The right types. On a fleet whose software the library knows it recovers **381** devices against 370 that are really there; on a fleet with **unseen** software it still names the right families but recovers only **170** of 370 (46 %). And **the total is right while the split is wrong**: the threshold strategy is under-claimed by 60 devices while 82 phantom devices pile onto families that are not there — a bar chart per type shows what a single total hides | Step 23 |
 | **On real households, is a PV battery different from a price-following one?** | **Yes, and it is measurable.** The StoreNet community (Dingle, Ireland, 2020) has 20 homes, each with a 3.3 kW / 10 kWh **sonnen** battery and a smart meter on a day/night tariff, 10 of them also with PV, with every minute of consumption, PV, **charge**, **discharge** and state of charge measured. The 10 homes **without** PV are charged **100 % from the grid** and put **47.5 %** of their charging into the day's cheapest quarter (chance = 25 %) against a price correlation of **−0.202**; the 10 **with** PV are only 63 % grid-charged and put 27.6 % in the cheapest quarter against **−0.067** | Step 24 |
+| **What would a fleet of that size do to the price?** | Not our question, and the right tool exists: Fraunhofer ISE's [simulated spot market prices](https://www.energy-charts.info/charts/price_spot_market_simulated/chart.htm?l=en) re-clears the real DE-LU day-ahead auction with an additional BESS fleet (0.1–20 GW, block orders and cross-zonal exchange included). We answer the **inverse** question — the fleet given the meters. Their smallest fleet is 100 MW; our herd is **0.29 MW**, ~300× below, so our herd's errors land in the **reBAP**, not the day-ahead auction. Step 25 | Step 25 |
 | **Can the model count the REAL batteries?** | **No — and the reason is measured.** Every battery here is PV-coupled, and 88 % of a PV-battery curve already lies inside the normal forecast's span, so its weight is not a device count: the same data moves from 0 to **53,588** devices for a 55-device herd when only the ridge penalty changes. The price-driven curves are identifiable (R² 0.31–0.53) and the 80-device price herd is recovered. **Scope: the detector identifies grid-charged, price-following fleets** | Step 22 |
 | Can it tell a battery from a PV plant? | Yes — adding 510 kW of real PV growth moves its claim by **0.3 devices** | Step 17 |
 | Does it still work in the 15-minute / post-MiSpeL era? | Yes, and better: with the real prices to Dec 2026, the separation is **perfect** (0 % false positives, 93–100 % true positives) — but the threshold must be re-fitted, because daily price volatility is 63.7 against 36.4 EUR/MWh | Step 18 |
@@ -164,6 +165,16 @@ Git repository (commits on the Mac; the shared workspace cannot delete git lock 
 (re-download with the steps in the data section and `docs/DATA_SOURCES.md`).
 
 ## Main limitations
+
+- **The market side is not ours.** We infer a fleet from meters; the price effect of a fleet of a
+  given size is Fraunhofer ISE's
+  [simulated spot market prices](https://www.energy-charts.info/charts/price_spot_market_simulated/chart.htm?l=en),
+  which re-clears the real day-ahead auction including block orders and cross-zonal exchange. Our
+  herd (0.29 MW) is ~300× below their smallest fleet (0.1 GW), so the market that matters for a
+  distributed fleet is the reBAP, where Step 14 works.
+- **The reaction of the fleet to the price is not modelled in the market side.** Fraunhofer ISE hold
+  the other bids fixed, so a price-aware fleet's response to the new price profile is excluded; that
+  reaction is what our gated hybrid does.
 - **The herd is simulated.** No price-steered herd exists in public data yet (Step 8); household
   load, solar, noise and existing batteries are real (Studies C–F), the price-steered layer is not.
 - **Home advantage.** The model's behaviour library and the simulated herd come from the same

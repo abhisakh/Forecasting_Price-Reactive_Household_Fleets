@@ -22,6 +22,15 @@ positive = cost to the supplier.
 The raw downloads live in `data/external/` and are not tracked; the derived evidence is in
 `outputs/` and is.
 
+**Market-side counterpart (not our work, and cited as such).** Fraunhofer ISE, *Simulated Day-Ahead
+Prices with Additional Battery Storage — Description of the Method* (L. Gandhi, v1.0, 24 Sep 2026),
+behind the Energy-Charts page
+["Simulated spot market prices"](https://www.energy-charts.info/charts/price_spot_market_simulated/chart.htm?l=en):
+it re-clears the real DE-LU day-ahead auction with an additional BESS fleet (0.1–20 GW effective
+power, 2–6 h, block orders and cross-zonal exchange included). It answers **price given a fleet**;
+we answer **fleet given the meters**. Our herd is ~300× below their smallest fleet, so the
+economically relevant market for a distributed fleet is the reBAP (Step 14).
+
 **Three rules for numbers in the write-ups.** A figure quoted in
 [`outputs/first_estimate_findings.md`](../outputs/first_estimate_findings.md) or the README must
 come from the artifact it names, and `tests/test_docs_consistency.py` checks the tables cell by
