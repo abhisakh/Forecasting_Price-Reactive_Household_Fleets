@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import re
 import sys
+
+import numpy as np
 from pathlib import Path
 
 import pandas as pd
@@ -616,6 +618,24 @@ def test_the_real_battery_count_conclusion_is_backed_by_the_artifact(findings):
     assert len(ctl) >= 3, "the sweep must have several penalty levels"
     assert ctl["pv_median"].max() / max(ctl["pv_median"].min(), 1e-9) > 100, (
         "the write-up says the count swings by more than 100x on the regularisation alone")
+
+    # the per-feeder numbers quoted in the write-up must match the artefact
+    pf = pd.read_csv(out / "per_feeder.csv")
+    withb = pf[pf.batteries_kW > 0]
+    without = pf[pf.batteries_kW == 0]
+    assert len(withb) == 25 and len(without) == 1, (
+        "the artefact must have 25 battery feeders and one without")
+    assert f"{withb.claimed_pv_devices.max():.1f}" in flat, (
+        "the findings should quote the per-feeder maximum claim "
+        f"{withb.claimed_pv_devices.max():.1f}")
+    assert f"{withb.claimed_pv_devices.min():.1f}" in flat, (
+        "the findings should quote the per-feeder minimum claim "
+        f"{withb.claimed_pv_devices.min():.1f}")
+    corr = np.corrcoef(withb.claimed_pv_devices, withb.batteries_kW)[0, 1]
+    assert f"{corr:+.3f}" in flat, (
+        f"the findings should quote the per-feeder correlation {corr:+.3f}")
+    assert f"{np.corrcoef(withb.batteries_kW, withb.PV_systems_kW)[0, 1]:+.3f}" in flat, (
+        "the findings should quote the battery/PV label correlation")
 
     # and on the real meters the model must claim no PV-coupled fleet
     claims = pd.read_csv(out / "claims.csv", index_col=0)

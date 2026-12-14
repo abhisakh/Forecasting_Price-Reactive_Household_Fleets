@@ -981,11 +981,14 @@ recovered as 26.7 (`cheapest_n`) + 11.3 (`threshold`) + 26.1 (`staggered`) + 6.2
 machinery finds price fleets; it cannot find PV batteries, and the difference is identifiability,
 not effort.
 
-**5. Per feeder (26 separate fits):** the 25 battery feeders claim 1.2–17.6 devices (median
-4.5); **the one feeder with no battery claims 9.7 devices** — among the highest. corr(claimed,
-`batteries_kW`) is +0.523, but corr(`batteries_kW`, `PV_systems_kW`) is +0.620, so the two
-labels are themselves correlated and a per-feeder test cannot separate them; corr(claimed,
-homes) is −0.303, which is not what a device count should do.
+**5. Per feeder (26 separate fits):** the 25 battery feeders claim **0.0–4.2 devices, median
+0.0**; the one feeder with no battery claims 0.4 devices. corr(claimed, `batteries_kW`) is
++0.229, corr(claimed, `PV_systems_kW`) is +0.128, corr(claimed, homes) is −0.244. But
+corr(`batteries_kW`, `PV_systems_kW`) is +0.620 — the two labels are themselves correlated, so a
+per-feeder test cannot separate them — and a device count that FALLS as the number of homes
+rises is not what a count should do. (The MEAN over the same days reads 1.2–17.6 devices with
+9.7 on the no-battery feeder: the same blow-up that inflated the portfolio mean inflates these
+too. Every count in this step is a median for that reason.)
 
 ### What this changes
 
