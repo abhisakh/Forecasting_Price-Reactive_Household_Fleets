@@ -10,6 +10,18 @@ SMARD PV/load forecasts and actuals), 1 Oct 2025 – 31 Oct 2026 unless stated; 
 the 366 days from 31 Oct 2025 (first 30 days are warm-up); EUR per battery/home per year,
 positive = cost to the supplier.
 
+## External datasets used
+
+| dataset | where | what it gives | notes |
+|---|---|---|---|
+| **StoreNet** (Dingle, Ireland, 2020) | Figshare collection 6829134, CC-BY | 20 households, 1-minute: consumption, PV, battery charge/discharge, state of charge; 10 with PV, 10 without | fetched by `scripts/fetch_storenet.py` |
+| **SEM day-ahead price** 2020 | Ember's European hourly wholesale price file (sourced from SEMOpx) | 8,784 hourly values, 382 negative-price hours | `data/external/ember/` |
+| **EKZ / ETH Zurich** (Zurich, 2023–24) | Zenodo record 21398769 | 2,447 meters at 15-minute with published control labels and a 15-minute dynamic real-time tariff | no battery metadata |
+| **Fronius "Solar Charging"** (DACH, 2022–23) | by request to the author (HTW Berlin) | 3,808 households at 5-minute with measured battery power and state of charge | PV-coupled batteries: the negative control, not the positive case |
+
+The raw downloads live in `data/external/` and are not tracked; the derived evidence is in
+`outputs/` and is.
+
 **Three rules for numbers in the write-ups.** A figure quoted in
 [`outputs/first_estimate_findings.md`](../outputs/first_estimate_findings.md) or the README must
 come from the artifact it names, and `tests/test_docs_consistency.py` checks the tables cell by
@@ -220,6 +232,7 @@ a fresh placebo on unused FeederBW feeders for a price-curves-only gate, cost-we
 | **precision & recall (Step 19)** | The herd is a rare event: precision, recall, F1 and the base rate for every detector and threshold, and the count dilution the fit causes | `python scripts/study_11_precision_recall.py` | `outputs/study_11_precision_recall/` |
 | **fit window (Step 20)** | How long should the fitting window be, given that it is mostly herd-free? | `python scripts/study_12_fit_window.py` | `outputs/study_12_fit_window/` |
 | **intra-day timing (Step 21)** | Does the daily gate statistic throw away the charging and discharging? A magnitude vs a price-following spread. | `python scripts/study_13_intraday_signal.py` | `outputs/study_13_intraday_signal/` |
+| **real households (Step 24)** | On real homes with measured batteries: is a PV-coupled battery different from a price-following one? Needs the StoreNet community data and the SEM day-ahead price. | `python scripts/study_15_storenet_price_response.py` | `outputs/study_15_storenet_price_response/` |
 | **real battery count (Step 22)** | The metadata says how many batteries the portfolio has. Can the model find that number from the meters? Needs a PV-coupled self-consumption battery curve. | `python scripts/study_14_real_battery_count.py` | `outputs/study_14_real_battery_count/` |
 | **PV confound (Step 17)** | Can the model tell a battery from a PV plant and from ordinary load? | `python scripts/study_9_pv_battery_confound.py` | `outputs/study_9_pv_confound/` |
 | **recent-era detection (Step 18)** | Does the detection still work on the 15-minute-market / post-MiSpeL era (Oct 2025 - Dec 2026)? | `python scripts/study_10_recent_detection.py` | `outputs/study_10_recent_detection/` |

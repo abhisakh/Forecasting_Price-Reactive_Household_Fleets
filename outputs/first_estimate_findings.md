@@ -1070,6 +1070,55 @@ and the totals are unchanged: the own herd still claims 380.7 for 370 devices, t
    is attributable: the library assumes the wrong settings for software it has never seen
    (`ceiling_true_ranges`, Step 7's method ceiling of 68 % against the shipped library's 58.9 %).
 
+## Step 24 – the real households: PV batteries against price-following batteries (`study_15_storenet_price_response.py`)
+The public-data question this step answers: **is there a real dataset in which a household
+battery's charging can be measured and classified?** Yes — and it is *StoreNet* (Dingle, Ireland,
+2020): 20 households, each with a **3.3 kW / 10 kWh residential sonnen battery** and a smart meter
+on a day/night tariff, **10 of them also with 2.4 kW of rooftop PV**. Measured every minute:
+consumption, PV production, battery **charge**, battery **discharge** and **state of charge**.
+
+**The price** is the SEM day-ahead (SEMOpx, via Ember's European hourly file): 8,784 hourly values
+for 2020, minimum **−41.09 EUR/MWh**, maximum 378.12, **382 negative-price hours**, and a clear night
+valley (03:00–06:00 at 8–13 EUR/MWh) against an evening peak (17:00–19:00 at 33–36).
+
+**The labels, all derived from measurement:**
+
+| label | how | result |
+|---|---|---|
+| L1 battery present | published + measured | **all 20** (sonnen 3.3 kW / 10 kWh) |
+| L2 PV | measured production | **10 of 20** have it (0.20–0.24 kWh/day); 10 have none |
+| L3 PV battery vs normal battery | grid-charged share of all charging | **PV households 35–74 % (median 63 %) grid-charged; the 10 with no PV are 100 % grid-charged** |
+| L3b price-aware? | does the charging follow the wholesale price | **the no-PV group is strongly price-following; the PV group barely is** |
+
+### The price response, per group (median over the 10 houses in each)
+
+| | PV households (10) | no-PV households (10) |
+|---|---|---|
+| grid-charged share of all charging | 62.9 % | **100 %** |
+| corr(charging, wholesale price), per day | −0.067 | **−0.202** |
+| share of charging in the day's **cheapest quarter** | 27.6 % | **47.5 %** |
+| charging at night (22:00–06:00) | 81.7 % | 94.2 % |
+
+Chance would put 25 % of the charging in the cheapest quarter of the day. **The no-PV households put
+47.5 % of their charging into the six cheapest hours**, with a −0.20 correlation with the price; the
+PV households put 27.6 %, barely above chance, because their charging is driven by their own roof.
+
+**The time convention is validated by the data, not assumed:** peak PV production lands at 11:00–13:00
+UTC (median 12:00) for every PV household, which is right for a south-facing roof in Ireland.
+
+**One caveat that makes the result stronger, not weaker.** These batteries were on a day/night
+*retail* tariff, so some of the night concentration is the tariff switch. But the **cheapest-quarter
+statistic cannot come from a two-level tariff** — it needs a price that varies *within* the day, and
+that is the wholesale price. So the 47.5 % against 25 % is the wholesale-price response, measured
+separately from the tariff response.
+
+**This is the discrimination the project needs, on real households with measured labels:**
+a PV-coupled battery is mostly charged by its own roof and barely follows the price; a battery with
+no PV is charged **entirely from the grid** and follows the wholesale price closely. And the grid
+series is recoverable from the measured flows (import = consumption + charge − production −
+discharge), so the model can be given the meter series alone and asked to recover the
+classification.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

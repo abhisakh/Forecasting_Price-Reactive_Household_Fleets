@@ -686,6 +686,44 @@ def test_the_true_vs_claimed_bars_come_from_the_artifact(findings):
         f"{foreign.claimed_devices.sum():.0f}")
 
 
+def test_the_storenet_price_response_comes_from_the_artifact(findings):
+    """Step 24: the real households' grid-charged share and price response."""
+    out = ROOT / "outputs" / "study_15_storenet_price_response"
+    assert (out / "households.csv").exists(), (
+        f"{out / 'households.csv'} is missing: run scripts/study_15_storenet_price_response.py")
+    hh = pd.read_csv(out / "households.csv")
+    # the findings file uses the typographic minus sign, so normalise it before
+    # comparing against a Python-formatted number
+    flat = findings.replace(" ", "").replace("\u00a0", "").replace("\u2212", "-")
+
+    assert len(hh) == 20, f"the artefact must hold 20 households, got {len(hh)}"
+    pv, nopv = hh[hh.has_pv], hh[~hh.has_pv]
+    assert len(pv) == 10 and len(nopv) == 10, (
+        "the write-up says 10 households have PV and 10 have none")
+
+    # the no-PV group is charged entirely from the grid
+    assert (nopv.grid_charge_share_pct > 99.9).all(), (
+        "the write-up says the no-PV households are 100 % grid-charged")
+    assert pv.grid_charge_share_pct.max() < 80, (
+        "the write-up says the PV households are 35-74 % grid-charged")
+
+    # the no-PV group follows the price; the PV group barely does
+    assert nopv.share_charge_in_cheapest_quarter.median() > 0.4, (
+        "the write-up says the no-PV households put 47.5 % of their charging "
+        "in the cheapest quarter of the day")
+    assert pv.share_charge_in_cheapest_quarter.median() < 0.32, (
+        "the write-up says the PV households put 27.6 % in the cheapest quarter")
+    assert nopv.price_corr_charge.median() < pv.price_corr_charge.median(), (
+        "the no-PV group must be the more price-following one")
+
+    # and the numbers in the write-up must be the artefact's
+    for v in (f"{pv.grid_charge_share_pct.median():.1f}",
+              f"{nopv.share_charge_in_cheapest_quarter.median():.1f}",
+              f"{pv.share_charge_in_cheapest_quarter.median():.1f}",
+              f"{nopv.price_corr_charge.median():+.3f}"):
+        assert v in flat, f"the findings should quote {v}"
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"
