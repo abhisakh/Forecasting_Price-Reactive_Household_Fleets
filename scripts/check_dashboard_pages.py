@@ -25,6 +25,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 # (the function in pages_content, its title)
 PAGES = [
+    ("northstar", "North star: finding the hidden fleet"),
     ("overview", "Overview"),
     ("market", "Market context"),
     ("synthetic", "A & B: synthetic homes"),

@@ -30,6 +30,7 @@ pytest.importorskip("streamlit.testing.v1", reason="the dashboard needs streamli
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 PAGES = [
+    ("northstar", "North star: finding the hidden fleet"),
     ("overview", "Overview"),
     ("market", "Market context"),
     ("synthetic", "A & B: synthetic homes"),

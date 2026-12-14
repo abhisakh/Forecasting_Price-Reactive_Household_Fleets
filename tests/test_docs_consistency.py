@@ -262,6 +262,72 @@ def test_the_readme_claims_match_the_artifacts(readme):
         "nothing on the placebo, not that the model invents nothing")
 
 
+def test_the_detection_claims_come_from_the_artifact(findings):
+    """Step 15's detection numbers must be the artifact's, not a copy."""
+    out = ROOT / "outputs" / "study_7_detection"
+    for name in ("detection_signals.csv", "daily_signal.csv", "threshold_sweep.csv",
+                 "differentiation.csv", "price_dependence_split.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_7_detection.py")
+
+    det = pd.read_csv(out / "detection_signals.csv")
+    sweep = pd.read_csv(out / "threshold_sweep.csv")
+    diff = pd.read_csv(out / "differentiation.csv")
+    split = pd.read_csv(out / "price_dependence_split.csv")
+
+    # the detection rate quoted in the findings must be the artifact's
+    fleet = det[det.library == "fleet library (8 curves)"]
+    placebo = fleet[fleet.scenario == "no herd (placebo)"].iloc[0]
+    flat = findings.replace(" ", "").replace("\u00a0", "")
+    assert f"{placebo.share_above_gate:.1%}" in flat, (
+        f"the findings should quote the placebo's {placebo.share_above_gate:.1%} "
+        f"false-positive rate")
+
+    # every herd scenario must be detected on every day
+    for _, row in det[det.scenario != "no herd (placebo)"].iterrows():
+        assert row.share_above_gate == 1.0, (
+            f"{row.scenario} with the {row.library} is detected on "
+            f"{row.share_above_gate:.1%} of days, not 100 %")
+
+    # the perfect separation must be in the sweep: a threshold with NO
+    # false positives AND NO missed herds
+    fleet_sweep = sweep[sweep.library == "fleet library (8 curves)"]
+    perfect = fleet_sweep[(fleet_sweep.false_positive == 0.0)
+                          & (fleet_sweep.true_positive == 1.0)]
+    assert not perfect.empty, (
+        "the findings claim a threshold that separates perfectly; the sweep "
+        "has none with 0 % false positives and 100 % true positives")
+    best_thr = float(perfect.threshold.min())
+    assert f"{best_thr:.3f}" in flat, (
+        f"the findings should quote the separating threshold {best_thr:.3f}")
+
+    # the differentiation: every true family must get a non-zero count,
+    # and the families the herd does NOT use must get ~nothing
+    truth_total = diff.true_devices.sum()
+    assert truth_total > 0
+    for _, row in diff.iterrows():
+        if row.true_devices > 0:
+            assert row.learned_devices > 0, (
+                f"{row.family} is in the herd ({row.true_devices} devices) but the "
+                f"model gave it {row.learned_devices:.1f}")
+        else:
+            assert row.learned_devices < 5.0, (
+                f"{row.family} is NOT in the herd but the model gave it "
+                f"{row.learned_devices:.1f} devices")
+
+    # the price-dependence split: the following count must rise with a herd
+    p = split[split.scenario == "placebo"].iloc[0]
+    f = split[split.scenario == "foreign_herd"].iloc[0]
+    ratio = f.price_following_devices / p.price_following_devices
+    assert ratio > 5, (
+        f"the price-following count only rises {ratio:.1f}x with a herd; the "
+        f"findings claim 18.7x")
+    ind_ratio = f.price_independent_devices / p.price_independent_devices
+    assert ind_ratio < 2.0, (
+        f"the price-independent count moves {ind_ratio:.1f}x with a herd; the "
+        f"claim is that it does not move")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"

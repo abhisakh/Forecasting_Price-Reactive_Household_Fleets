@@ -1,0 +1,9 @@
+library,scenario,days,median,mean,p90,max,share_above_gate
+fleet library (8 curves),no herd (placebo),702,0.007380,0.007425,0.010385,0.012958,0.142450
+fleet library (8 curves),"own herd, 80 devices",702,0.046575,0.046265,0.050798,0.055192,1.000000
+fleet library (8 curves),"own herd, 371 devices",702,0.193890,0.195109,0.210389,0.226395,1.000000
+fleet library (8 curves),"foreign herd, 371 devices",702,0.049170,0.049658,0.056602,0.072502,1.000000
+settings library (21 curves),no herd (placebo),702,0.013333,0.013900,0.020135,0.023300,0.834758
+settings library (21 curves),"own herd, 80 devices",702,0.051338,0.051136,0.055755,0.060894,1.000000
+settings library (21 curves),"own herd, 371 devices",702,0.197412,0.198933,0.211449,0.225916,1.000000
+settings library (21 curves),"foreign herd, 371 devices",702,0.065453,0.065257,0.073094,0.089829,1.000000

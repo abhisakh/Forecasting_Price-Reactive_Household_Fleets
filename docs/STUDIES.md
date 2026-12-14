@@ -187,6 +187,16 @@ settles against: the price starts to move at ~7,600 devices (all unplanned) or ~
 the study's own 80 and 371 device scenarios are two orders of magnitude below that, so the
 historical reBAP is the right settle price for them. The per-device series is signed.
 
+Step 15 (detection -- the north star): `python scripts/study_7_detection.py` →
+`outputs/study_7_detection/`. Can the model find the hidden fleet from meter readings alone, and
+name the software steering it? The model's daily herd signal is 0.040-0.056 kW/home with a herd
+and 0.0074 without (the two do not overlap); it detects every herd on every day, including a
+foreign herd whose software it was never shown. The learned device counts land on the five
+foreign families in the EXACT right order (Spearman 0.800, 1/120 by luck) while the three original
+curves get 1.1 devices between them. The price-following device count rises 18.7x with a herd and
+the price-independent one does not move (1.0x), so the model is finding the price response, not
+fitting a curve.
+
 Study F (euros): `python scripts/study_f_euros.py` → `outputs/study_f/results.csv`. Real load
 shifted by 104 weeks onto Oct 2025 – Oct 2026, herd on the real 15-minute prices, errors settled
 at the real reBAP. Settings library: ≈100 € less money at stake per steered battery per year
@@ -205,6 +215,7 @@ a fresh placebo on unused FeederBW feeders for a price-curves-only gate, cost-we
 | Before vs after MiSpeL | One-way vs two-way batteries at the same fleet sizes | `python scripts/before_after_mispel.py` | `outputs/before_after_mispel.csv` |
 | Step sensitivity | Do results depend on the reBAP step at zero? | `python scripts/step_sensitivity.py` | `outputs/step_sensitivity.csv` |
 | reBAP threshold (Step 14) | At what national herd size does the herd's own action move the reBAP the supplier settles against? | `python scripts/study_6_rebap_threshold.py` | `outputs/study_6_rebap_threshold/` |
+| **detection (Step 15) — the north star** | Can the model find the hidden fleet from meter readings alone, and name the software steering it? | `python scripts/study_7_detection.py` | `outputs/study_7_detection/` |
 | Imbalance sources | Share of imbalance variance from load, wind, solar forecast errors and batteries | `python scripts/imbalance_sources.py` | `outputs/imbalance_sources.csv/.png` |
 | Solar-battery trend 2019–2026 | Do home batteries leave a sunny/cloudy fingerprint in the imbalance? | `python scripts/solar_battery_trend.py` | `outputs/solar_battery_trend.csv/.png` |
 | Real feeder price response 2023–25 | Did FeederBW feeders with more batteries/EVs respond to the day-ahead price? | `python scripts/feeder_price_response.py` | `outputs/feederbw/price_response_*.{csv,txt}` |

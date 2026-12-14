@@ -1,0 +1,4 @@
+scenario,price_following_devices,price_independent_devices,total_devices
+placebo,11.1000,27.1000,38.2000
+own_herd,383.1000,21.7000,404.8000
+foreign_herd,207.6000,28.2000,235.8000

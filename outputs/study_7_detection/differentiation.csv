@@ -1,0 +1,7 @@
+family,true_devices,learned_devices,rank_true,rank_learned,correct_rank
+car: cheapest plan,74,39.2000,3.0000,3,True
+car: continuous plan,37,28.2000,4.0000,4,True
+car: price limit,37,24.8000,5.0000,5,True
+evcc battery,148,102.7000,1.0000,1,True
+optimiser (EMHASS-style),74,39.8000,2.0000,2,True
+original curves,0,1.1000,,6,

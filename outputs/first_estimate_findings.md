@@ -538,6 +538,82 @@ imbalance, and the reBAP spread moves by this much:
   imbalance range and extended linearly beyond it (0.117 / 0.131 EUR/MWh per MW), so the 250,000+
   rows are scenarios, not measurements.
 
+## Step 15 – The north star: can the model find the hidden fleet, and which one? (`study_7_detection.py`, Mac run 14 Dec 2026)
+Everything else here depends on this. The model sees only household meter readings; the batteries
+that cause the imbalance are invisible to it. If it cannot tell "there is a fleet" from "there is
+no fleet", and cannot say WHICH software is steering it, then the forecast correction and the euros
+that follow are corrections of nothing.
+
+**1. Detection.** `improvements.herd_signal` is the model's own daily statement of how much fleet
+it believes is out there: the mean |fitted herd| in the training window, in kW per home. On the
+real feeders with no herd it stays low; with a herd it rises. Full tables:
+`outputs/study_7_detection/detection_signals.csv`, `threshold_sweep.csv`.
+
+| Library | Scenario | median signal | p90 | max | above the gate (0.01) |
+|---|---|---|---|---|---|
+| fleet library (8 curves) | no herd (placebo) | 0.00738 | 0.01039 | 0.01296 | **14.2 %** |
+| fleet library (8 curves) | own herd, 80 devices | 0.04658 | 0.05080 | 0.05519 | 100 % |
+| fleet library (8 curves) | own herd, 371 devices | 0.19389 | 0.21039 | 0.22639 | 100 % |
+| fleet library (8 curves) | foreign herd, 371 devices | 0.04917 | 0.05660 | 0.07250 | 100 % |
+| settings library (21 curves) | no herd (placebo) | 0.01333 | 0.02014 | 0.02330 | **83.5 %** |
+| settings library (21 curves) | foreign herd, 371 devices | 0.06545 | 0.07309 | 0.08983 | 100 % |
+
+- **At the repo's gate the model detects every herd and false-positives 14.2 % of the days with the
+  fleet library (Youden J 0.858); with the 21-curve settings library the false-positive rate is
+  83.5 % (J 0.165) — the 21 curves fit the noise better, so their signal sits higher without a
+  herd. This is the same effect Step 11 found (the 21-curve library assigns 38 devices to the
+  real feeders with no herd, 71 % of them the price-INDEPENDENT continuous-car clock).
+- **The two libraries separate PERFECTLY at a higher threshold:** 0.015 kW/home gives 0 % false
+  positives and 100 % true positives for the fleet library (J 1.000), and 0.030 does so for the
+  settings library. The signals do not overlap: the placebo never exceeds 0.01296 (fleet) / 0.02330
+  (settings), while the foreign herd never falls below 0.03973 / 0.04235. The threshold was chosen
+  on this data, so it is a fitted quantity, not a validated one — a fresh set of feeders is needed
+  to check it (Step 11's own caveat).
+- **Raising the gate does not change the conclusions.** The gate only switches the BOOSTING stage
+  on and off; the recommended model (the joint virtual battery, no boosting) is untouched, so the
+  numbers this project leads with do not depend on the threshold.
+
+**2. Differentiation.** For the foreign herd — whose software the model was never shown — the
+learned device counts land on the right families, in the right order
+(`outputs/study_7_detection/differentiation.csv`):
+
+| Family | true devices | learned | rank true | rank learned |
+|---|---|---|---|---|
+| evcc battery | 148 | 102.7 | 1 | **1** |
+| optimiser (EMHASS-style) | 74 | 39.8 | 2 | **2** |
+| car: cheapest plan | 74 | 39.2 | 3 | **3** |
+| car: continuous plan | 37 | 28.2 | 4 | **4** |
+| car: price limit | 37 | 24.8 | 5 | **5** |
+| original curves | 0 | 1.1 | — | (near zero) |
+
+The rank order is reproduced exactly: Spearman rho = 0.800 over the five families, and the chance of
+getting the true order exactly by luck is 1/5! = 0.83 %. The three original curves, which the
+foreign herd does NOT use, get 1.1 devices between them — essentially zero. **The model can tell
+which software is steering the fleet from meter readings alone**, and it names the biggest one
+correctly.
+
+**3. It is detection of PRICE-following behaviour, not of devices.**
+`outputs/study_7_detection/price_dependence_split.csv`:
+
+| Case | price-following devices | price-INDEPENDENT devices |
+|---|---|---|
+| no herd (placebo) | 11.1 | 27.1 |
+| own herd | 383.1 | 21.7 |
+| foreign herd | 207.6 | 28.2 |
+
+The price-FOLLOWING count multiplies by **18.7×** when a fleet is present; the
+price-INDEPENDENT count does not move (1.0×). A model merely fitted to noise would move both, so
+this is the sharpest statement of the claim: the model is finding the *price response*, not just
+fitting a curve.
+
+**4. How much the model can find, and the limits.** Study C's own herd: the learned counts recover
+**83 %** of the true fleet (66.6 of 80, 36.7 of 44, 307.9 of 371) in the right curves — a constant
+ratio that is a calibration property of the shared behaviour family, not evidence of generality.
+For the foreign herd the counts are lower still (236 of 370, 64 %), because the model's curves are
+not the herd's settings. Removing one family from the library entirely costs 4–23 points
+(held-out evcc batteries: 45.7 %, ev cheapest plans: 35.8 %, of the herd cost removed, against
+58.9 % with the full library). The 78 % predictability bound stays above every model.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

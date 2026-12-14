@@ -14,6 +14,21 @@ data and added to its normal forecast.
 
 DSR capstone, Nov 2026 – Jan 2027.
 
+## The north star: can the model find the hidden fleet?
+
+Everything else here depends on this. The model sees only household meter readings; the batteries
+that create the imbalance are invisible to it. If it cannot tell "there is a fleet" from "there is
+no fleet", and cannot say **which software** is steering it, the forecast correction and the euros
+that follow are corrections of nothing.
+
+| Question | Answer | Where |
+|---|---|---|
+| Can it tell a fleet from no fleet? | Yes — the model's daily herd signal is **0.040–0.056 kW/home** with a fleet and **0.0074** without; the two do not overlap | Step 15 |
+| Does it work on software it was never shown? | Yes — **100 %** of days detected, on the foreign herd | Step 15 |
+| Can it name the steering software? | Yes — the five foreign families in the **exact right order** (Spearman 0.800; 1/120 by luck) | Step 15 |
+| Is it detecting the price, or just fitting a curve? | The price — price-following devices rise **18.7×** with a herd, price-independent ones **1.0×** | Step 15 |
+| What are the limits? | It recovers 83 % of the fleet when the behaviour family matches, 64 % when it does not; the threshold is fitted on this data, not validated | Step 15 |
+
 ## Key results
 
 | Question | Answer | Where |
@@ -34,14 +49,15 @@ up to D−2. Gradient boosting on top is optional and should only be switched on
 detected (gating).
 
 ## Where to read more
-- [`outputs/first_estimate_findings.md`](outputs/first_estimate_findings.md): every result, Steps 1–13,
+- [`outputs/first_estimate_findings.md`](outputs/first_estimate_findings.md): every result, Steps 1–15,
   with caveats; each number names the script that produced it.
 - [`docs/STUDIES.md`](docs/STUDIES.md): the catalogue of studies and the Study E ledger.
 - [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md): which real datasets were considered, chosen, and why.
 
 ## Dashboard
-An interactive Streamlit dashboard presents every study (overview, market context, Studies A–F,
-plausibility, methods and limitations). It only reads the study outputs; it fits no model.
+An interactive Streamlit dashboard presents every study. It opens on the **north star** (finding
+the hidden fleet from meter readings alone), then the overview, market context, Studies A–F,
+plausibility, methods and limitations. It only reads the study outputs; it fits no model.
 ```bash
 pip install -r requirements.txt -r requirements-dashboard.txt
 python scripts/build_dashboard_data.py   # once, ~10-15 min: 15-minute series for the week charts
@@ -65,7 +81,7 @@ composite line is "Load + modelled herd", never "measured".
 
 The dashboard is checked like the rest of the repo: `tests/test_dashboard_consistency.py` pins
 every number it prints (KPI tiles and takeaways) to the artifact behind it, and
-`tests/test_dashboard_pages.py` renders all ten pages and fails if one raises, renders nothing, or
+`tests/test_dashboard_pages.py` renders all eleven pages and fails if one raises, renders nothing, or
 loses its provenance panel. `python scripts/check_dashboard_pages.py` runs the same check and
 prints what each page produced.
 

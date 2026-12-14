@@ -31,7 +31,9 @@ setup_page()
 
 PAGE_GROUPS = {
     "Project": [
-        st.Page(pc.overview, title="Overview", icon=":material/space_dashboard:", url_path="overview", default=True),
+        st.Page(pc.northstar, title="North star: finding the hidden fleet", icon=":material/radar:",
+                default=True),
+        st.Page(pc.overview, title="Overview", icon=":material/space_dashboard:", url_path="overview"),
         st.Page(pc.market, title="Market context", icon=":material/bolt:", url_path="market"),
     ],
     "Studies": [
@@ -47,7 +49,11 @@ PAGE_GROUPS = {
         st.Page(pc.methods, title="Methods & limitations", icon=":material/menu_book:", url_path="methods"),
     ],
 }
-pc.PAGES.update({p.url_path: p for group in PAGE_GROUPS.values() for p in group})
+# The default page's url_path is "" (it is served at "/"), so key the pages
+# by their own url_path and give the default page its own name too.
+_all_pages = [p for group in PAGE_GROUPS.values() for p in group]
+pc.PAGES.update({p.url_path: p for p in _all_pages if p.url_path})
+pc.PAGES["northstar"] = _all_pages[0]
 try:
     nav = st.navigation(PAGE_GROUPS, position="top")  # Streamlit >= 1.46: menu across the top
 except TypeError:
