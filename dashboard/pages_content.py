@@ -531,6 +531,68 @@ def northstar():
                       title=dict(text="The count is not identified: it moves 17,000× on the penalty alone",
                                  x=0.05, xanchor="left", y=0.99))
     show(fig, ident, key="ns12")
+    # ------------------------------------------------ true vs claimed, per type
+    perfam = D.csv("study_8_detector_choice/per_family.csv")
+    if perfam is None:
+        return _missing("outputs/study_8_detector_choice/")
+
+    st.subheader("12. What the model found, by battery type")
+    st.caption("For each type of battery and each scenario: the number that is really there, "
+               "against the number the model claims from the meters alone. The model never sees "
+               "the battery count, the type, or the software - only the grid readings, the price "
+               "and the PV forecast.")
+    TYPE_LABEL = {
+        "original cheapest-n": "battery: cheapest-N",
+        "original threshold": "battery: price threshold",
+        "original staggered": "battery: staggered",
+        "evcc battery": "battery: EVCC limit",
+        "optimiser": "battery: optimiser",
+        "car cheapest": "car: cheapest",
+        "car continuous": "car: continuous",
+        "car limit": "car: price limit",
+    }
+    TYPE_ORDER = ["original cheapest-n", "original threshold", "original staggered",
+                  "evcc battery", "optimiser", "car cheapest", "car continuous", "car limit"]
+    PANELS = [
+        ("no price-aware fleet (placebo)", "no fleet at all (the placebo)"),
+        ("370 price-aware devices", "a fleet whose software the library knows"),
+        ("370 foreign devices", "a fleet with unseen software"),
+    ]
+    pf = perfam[(perfam.library == "fleet library (8 curves)")
+                & (perfam.detector == "B joint virtual battery")].copy()
+    fig = make_subplots(rows=1, cols=3, subplot_titles=[t for _, t in PANELS],
+                        horizontal_spacing=0.055)
+    for col, (scen, _) in enumerate(PANELS, start=1):
+        s = pf[pf.scenario == scen]
+        if s.empty:
+            continue
+        s = s.set_index("family")
+        tru = [float(s.loc[t, "true_devices"]) if t in s.index else 0.0 for t in TYPE_ORDER]
+        got = [float(s.loc[t, "claimed_devices"]) if t in s.index else 0.0 for t in TYPE_ORDER]
+        xs = [TYPE_LABEL[t] for t in TYPE_ORDER]
+        fig.add_trace(go.Bar(x=xs, y=tru, name="the real number", marker=dict(color=GREY),
+                             legendgroup="true", showlegend=(col == 1),
+                             hovertemplate="%{x}: %{y:.0f} really there<extra></extra>"),
+                      row=1, col=col)
+        fig.add_trace(go.Bar(x=xs, y=got, name="what the model found", marker=dict(color=BLUE),
+                             legendgroup="got", showlegend=(col == 1),
+                             hovertemplate="%{x}: the model claims %{y:.0f}<extra></extra>"),
+                      row=1, col=col)
+        fig.update_xaxes(tickangle=-45, row=1, col=col)
+    fig.update_yaxes(title_text="devices", row=1, col=1)
+    fig.update_layout(height=470, margin=dict(t=70, b=110, l=70, r=20), barmode="group",
+                      title=dict(text="Right families, and about half the devices when the software is new",
+                                 x=0.05, xanchor="left", y=0.99))
+    show(fig, pf[["scenario", "family", "true_devices", "claimed_devices"]], key="ns13")
+    takeaway("The model names the right TYPES. On a fleet whose software the library knows it "
+             "recovers 381 devices against 370 that are really there, and it puts the weight on "
+             "the three battery price strategies. On a fleet with unseen software it still puts "
+             "the weight on the right families - car charging and the EVCC battery - but recovers "
+             "only 170 of 370 devices (46 %), because the settings it assumes are not the settings "
+             "those devices run. And with no fleet at all it claims almost nothing. The bar chart "
+             "therefore reads: detection and differentiation work, and the SIZE of an unseen "
+             "fleet is recovered to within a factor of two.")
+
     takeaway("No, the count is not identifiable, and the reason is measured rather than guessed. "
              "The normal forecast already uses the PV forecast and the quarter-hour calendar, so "
              "88 % of the PV-battery curve lies inside its span (left) — the weight on it is not "

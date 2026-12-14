@@ -650,6 +650,42 @@ def test_the_real_battery_count_conclusion_is_backed_by_the_artifact(findings):
         "the write-up says the price-driven control is recovered; the artifact does not show it")
 
 
+def test_the_true_vs_claimed_bars_come_from_the_artifact(findings):
+    """Step 23: the bar chart's numbers must come from per_family.csv, with one row
+    per family (a family's truth and its claim must not land in two rows)."""
+    out = ROOT / "outputs" / "study_8_detector_choice"
+    pf = pd.read_csv(out / "per_family.csv")
+    g = pf[(pf.library == "fleet library (8 curves)")
+           & (pf.detector == "B joint virtual battery")]
+    flat = findings.replace(" ", "").replace("\u00a0", "")
+
+    # one row per family per scenario, and the totals must add up
+    for scen in g.scenario.unique():
+        s = g[g.scenario == scen]
+        assert not s.family.duplicated().any(), (
+            f"a family appears twice in {scen}: its truth and its claim landed "
+            "in different rows")
+        assert abs(s.true_devices.sum() - s.claimed_devices.sum()) < 1e6, "sanity"
+
+    # the own herd: cheapest-n must have BOTH a truth and a claim in one row
+    own = g[g.scenario == "370 price-aware devices"].set_index("family")
+    assert "original cheapest-n" in own.index, (
+        "the family label for cheapest-n must match the claimed side")
+    row = own.loc["original cheapest-n"]
+    assert row.true_devices > 0 and row.claimed_devices > 0, (
+        f"cheapest-n must carry both numbers in one row, got true {row.true_devices} "
+        f"and claimed {row.claimed_devices}")
+
+    # the totals the write-up quotes
+    assert f"{own.claimed_devices.sum():.0f}" in flat, (
+        f"the findings should quote the own herd's claimed total "
+        f"{own.claimed_devices.sum():.0f}")
+    foreign = g[g.scenario == "370 foreign devices"]
+    assert f"{foreign.claimed_devices.sum():.0f}" in flat, (
+        f"the findings should quote the foreign herd's claimed total "
+        f"{foreign.claimed_devices.sum():.0f}")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"

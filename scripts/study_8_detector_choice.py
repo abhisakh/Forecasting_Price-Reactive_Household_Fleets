@@ -143,8 +143,10 @@ def main() -> None:
     # for 371 devices actually simulates 148 + 111 + 111 = 370.
     def own_truth(n: int) -> tuple[str, dict]:
         per = {s: int(round(n * sh)) for s, sh in rs.PRICE_SHARES.items()}
-        return sum(per.values()), {f"original {s.replace('_', ' ')}": float(v)
-                                   for s, v in per.items()}
+        # the family labels MUST match FAMILY_OF, or a family's truth and its
+        # claim land in two different rows (cheapest_n was "original cheapest n"
+        # here and "original cheapest-n" there, so both sides read zero)
+        return sum(per.values()), {family_of(s): float(v) for s, v in per.items()}
 
     n80, truth80 = own_truth(80)
     n371, truth371 = own_truth(371)
@@ -167,7 +169,7 @@ def main() -> None:
             data.y_real + rs.price_layer(data, 40)
             + simulate_foreign(data.price, home_kw,
                                ForeignConfig(n_devices=40, shares={"ev_continuous": 1.0}, seed=13))["total"],
-            {**{f"original {s.replace('_', ' ')}": float(int(round(40 * sh)))
+            {**{family_of(s): float(int(round(40 * sh)))
                 for s, sh in rs.PRICE_SHARES.items()}, "car continuous": 40.0}),
     }
 

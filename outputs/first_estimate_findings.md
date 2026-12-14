@@ -1014,6 +1014,62 @@ the thresholds fitted against it (0.01 and 0.015 in the recent-era study) are to
   This changes the fit itself, so every threshold, band and number in this document has to be
   re-measured rather than re-stated.
 
+## Step 23 – the presentation figure: what the model found, by battery type (`study_8_detector_choice.py`)
+A bar chart per battery type: the number that is really there, against the number the model
+claims from the meters alone. The model never sees the count, the type or the software — only the
+grid readings, the price and the PV forecast.
+
+**A label bug had to be fixed first.** `FAMILY_OF` names cheapest-n **"original cheapest-n"**
+(hyphen) but the truth dictionary built it as **"original cheapest n"** (space), so that family's
+truth and its claim landed in two separate rows — each reading zero on one side. That would have
+made the chart say "148 really there, the model found 0" for the largest family, which is simply
+wrong. Fixed in two places (`own_truth` and the half-not-price-aware scenario), Study 8 re-run,
+and the totals are unchanged: the own herd still claims 380.7 for 370 devices, the foreign herd
+170.5 for 370.
+
+### The chart, by family (fleet library, joint virtual battery, median daily weight)
+
+**A fleet whose software the library knows (370 devices really there):**
+
+| battery type | really there | the model found |
+|---|---|---|
+| battery: cheapest-N | 148 | **134.6** |
+| battery: price threshold | 111 | **51.0** |
+| battery: staggered | 111 | **113.2** |
+| car: cheapest / continuous / price limit, EVCC battery, optimiser | 0 | 82.0 (phantom) |
+| **total** | **370** | **380.7** (103 %) |
+
+**A fleet with unseen software (370 devices really there):**
+
+| battery type | really there | the model found |
+|---|---|---|
+| battery: EVCC limit | 148 | **68.3** |
+| battery: optimiser | 74 | **41.4** |
+| car: cheapest | 74 | **36.3** |
+| car: price limit | 37 | **24.1** |
+| car: continuous | 37 | **0.0** |
+| **total** | **370** | **170.5** (46 %) |
+
+**With no fleet at all (the placebo):** truth 0 everywhere, claim 14.5 — of which 12.8 sits on
+`car continuous`, the degenerate curve Step 22 measured at R² = 0.9755.
+
+### What the chart shows that the totals hide
+
+1. **The right types.** The known herd's weight lands on the three battery price strategies; the
+   unseen herd's lands on the EVCC battery, the optimiser and the two price-driven car plans. The
+   model is not just counting a fleet — it is naming what kind of fleet it is, which is the
+   differentiation claim.
+2. **The continuous charger is correctly refused.** 37 real `car continuous` devices get a claim
+   of **0.0** — a charger that ignores the price is not a price-aware device, and the model does
+   not call it one. Step 22's point, now visible as a bar.
+3. **The total is right while the split is wrong.** On the known herd the total is 103 % of truth,
+   but that is two large errors cancelling: cheapest-N is under-claimed by 13 devices and the
+   threshold strategy by 60, while 82 phantom devices pile onto families that are not there. **A
+   bar chart per type is the honest way to show this** — the single total hides it.
+4. **The size of an unseen fleet is recovered to within a factor of two** (46 %), and the shortfall
+   is attributable: the library assumes the wrong settings for software it has never seen
+   (`ceiling_true_ranges`, Step 7's method ceiling of 68 % against the shipped library's 58.9 %).
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that
