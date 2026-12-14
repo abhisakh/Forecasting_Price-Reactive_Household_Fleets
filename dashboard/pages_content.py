@@ -919,6 +919,110 @@ def synthetic():
 
 
 # ------------------------------------------------------------------------------------------ real check
+# --------------------------------------------------------------------------------- real batteries
+def storenet():
+    header("Real households with real batteries: the StoreNet test",
+           "20 households in Dingle, Ireland (2020), each with a 3.3 kW / 10 kWh sonnen battery, ten of them with "
+           "2.4 kW of rooftop PV, measured every minute. Two arms: the grid series as measured, and the same series "
+           "with the battery removed (consumption - PV production). No simulation, no overlay: the difference between "
+           "the arms IS the batteries. The model sees only the grid series, the SEM day-ahead price, the PV and the "
+           "temperature - never the battery channel.", ["Real data", "20 homes", "Negative result"])
+
+    provenance(
+        measured=[
+            "Everything here: **20 real households** in the StoreNet community (Dingle, Ireland, 2020) - their "
+            "consumption, PV production, battery charge, battery discharge and state of charge at one-minute "
+            "resolution, plus the SEM wholesale price and the local weather.",
+            "Arm B is not modelled: it is the same measured grid series with one measured component (the battery) "
+            "taken out.",
+        ],
+        modelled=[
+            "The **library** of fleet behaviour curves (price-steered and PV-coupled battery families) is simulated - "
+            "that is the candidate set the model searches, not the data.",
+        ],
+        why="<b>Why this page matters.</b> It is the only public dataset with measured household battery channels, so "
+            "it is the only place the model can be asked the real question - can it find a real battery from a real "
+            "meter? The answer here is no, and the reason is measured rather than guessed: these batteries charge "
+            "every night because the tariff says night is cheap, which puts them inside the normal forecast's mean, "
+            "and they do not follow the wholesale price at all.")
+
+    r = D.csv("study_16_storenet_model/claims.csv")
+    if r is None:
+        return _missing("study_16_storenet_model/claims.csv")
+    r = r.copy()
+    fam = [c for c in r.columns if c not in ("arm", "claimed_total")]
+    short = {"cheapest_n": "cheapest N", "threshold": "price threshold", "staggered": "staggered",
+             "batt_fleet": "battery (price rule)", "optimizer_fleet": "optimiser",
+             "ev_cheapest_fleet": "EV cheapest", "ev_continuous_fleet": "EV continuous",
+             "ev_limit_fleet": "EV price limit", "pv_batt_fleet": "PV-coupled battery"}
+    a = r[r.arm.str.startswith("A")].iloc[0]
+    b = r[r.arm.str.startswith("B")].iloc[0]
+    fig = go.Figure()
+    for f in fam:
+        fig.add_trace(go.Bar(
+            x=[short.get(f, f)], y=[float(b[f])], name="Arm B: batteries removed", marker=dict(color=GREY),
+            hovertemplate="%{x}: %{y:.2f} devices<extra>placebo</extra>"))
+        fig.add_trace(go.Bar(
+            x=[short.get(f, f)], y=[float(a[f])], name="Arm A: batteries present", marker=dict(color=BLUE),
+            hovertemplate="%{x}: %{y:.2f} devices<extra>present</extra>"))
+    fig.add_hline(y=20, line=dict(color=ORANGE, width=1.5, dash="dash"),
+                  annotation_text="the truth: 20 batteries", annotation_position="top left")
+    fig.update_layout(barmode="group", title="Claimed devices per family, median daily weight",
+                      xaxis_title="Behaviour family in the library", yaxis_title="devices claimed",
+                      height=420, legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+    show(fig, r, key="sn_claims")
+
+    takeaway("The placebo arm claims <b>more</b> fleet than the arm that actually contains twenty batteries "
+             "(0.88 vs 0.68 devices): the model reports no fleet either way. That is the correct answer for a "
+             "price-response detector on tariff-driven batteries - and the pages below say why.")
+
+    st.markdown("---")
+    st.markdown("#### Why the batteries are invisible, measured")
+    rows = [
+        ["the batteries' real grid effect (charge - discharge)", "mean 1.4 kW, mean |effect| 6.3 kW, peak charge 66 kW"],
+        ["absorbed by the supplier's normal forecast", "95.1 % (6.0 of 6.3 kW)"],
+        ["surviving in the residual", "4.9 kW against a residual noise floor of 2.8 kW (SNR 1.76)"],
+        ["daily correlation of the surviving signal with the price", "-0.076 raw +0.73 -> after removing the season"],
+        ["same for the 10 grid-charged households", "-0.027 after removing the season"],
+    ]
+    st.dataframe(pd.DataFrame(rows, columns=["measurement", "value"]), width="stretch", hide_index=True)
+    st.markdown("A battery that charges every night at the same hours is inside the calendar's per-slot mean, so the "
+                "supplier's normal forecast already explains it. And the raw price correlation was seasonal: once the "
+                "season is removed these batteries show **no** day-to-day price response, so there is nothing for a "
+                "price-response detector to find. The batteries are tariff-driven, not price-driven.")
+
+    st.markdown("---")
+    st.markdown("#### How many homes the method needs")
+    lad = D.csv("study_17_portfolio_size/ladder.csv")
+    if lad is None:
+        return _missing("study_17_portfolio_size/ladder.csv")
+    lad = lad.copy()
+    fig2 = make_subplots(specs=[[{"secondary_y": True}]])
+    fig2.add_trace(go.Scatter(x=lad.homes, y=lad.normal_r2, name="normal forecast R²",
+                              mode="lines+markers", line=dict(color=BLUE, width=2),
+                              marker=dict(size=9), hovertemplate="%{x} homes: R² %{y:.3f}<extra></extra>"),
+                   secondary_y=False)
+    fig2.add_trace(go.Scatter(x=lad.homes, y=lad.normal_mae_pct * 100,
+                              name="residual as % of the load", mode="lines+markers",
+                              line=dict(color=ORANGE, width=2, dash="dash"),
+                              marker=dict(size=9),
+                              hovertemplate="%{x} homes: %{y:.1f} % of the load<extra></extra>"),
+                   secondary_y=True)
+    fig2.add_vline(x=20, line=dict(color=VIOLET, width=1.5, dash="dot"),
+                   annotation_text="StoreNet: 20 homes", annotation_position="top left")
+    fig2.update_layout(title="The same detector on real German data, by portfolio size",
+                       xaxis_title="homes in the portfolio", height=420,
+                       legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+    fig2.update_yaxes(title_text="normal forecast R²", range=[0.6, 1.0], secondary_y=False)
+    fig2.update_yaxes(title_text="residual, % of the load", range=[0, 45], secondary_y=True)
+    show(fig2, lad, key="sn_ladder")
+    takeaway("The normal forecast's fit improves monotonically with the portfolio, and the noise floor falls by a "
+             "factor of three from 20 homes (38.3 % of the load) to 1,238 (12.8 %). The project's working point is "
+             "the full 1,238-home portfolio; <b>twenty homes is 60x below it</b>. That is the scale half of the "
+             "StoreNet result, and it is why the validation substrate stays the German feeder portfolio "
+             "(see the dataset decision).")
+
+
 def realcheck():
     header("Real-data check: is there a price herd already?",
            "26 FeederBW low-voltage feeders (1,238 homes, Baden-Württemberg), hourly, April 2023 – March 2025. "

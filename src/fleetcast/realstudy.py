@@ -38,6 +38,8 @@ class RealData:
     battery_kw_mean: float   # installed battery kW in these feeders (mean of start and end)
     filled_share: float      # share of feeder quarter-hour CELLS filled (not of portfolio quarter-hours)
     gap_report: dict | None = None
+    pv_scale_mw: float = 60_000.0  # the market's PV peak in MW, for the PV feature
+    tz: str = "Europe/Berlin"      # the market's local time for the hour-of-day masks
 
 
 def load_real() -> RealData:
@@ -77,13 +79,20 @@ def price_layer(data: RealData, n_devices: int, seed: int = 0, with_headroom: bo
     return layer * headroom(layer.index) if with_headroom else layer
 
 
-def normal_features(index: pd.DatetimeIndex, pv_fc: pd.Series, temp: pd.Series) -> np.ndarray:
-    loc = index.tz_convert("Europe/Berlin")
+def normal_features(index: pd.DatetimeIndex, pv_fc: pd.Series, temp: pd.Series,
+                    pv_scale_mw: float = PV_SCALE_MW,
+                    tz: str = "Europe/Berlin") -> np.ndarray:
+    """Calendar, PV and heating features. pv_scale_mw normalises the PV column so
+    that it has the same scale as the calendar indicators; it is the market's
+    PV peak in MW (German ~58 GW), so it has to be set for any other market.
+    tz is the market's local time: the hour-of-day masks (calendar slots and the
+    PV columns) have to line up with the price and the PV series.""" 
+    loc = index.tz_convert(tz)
     qod = np.asarray(loc.hour * 4 + loc.minute // 15)
     dtype = rd.day_type(index).to_numpy()
     cal = np.eye(288)[qod * 3 + dtype]
     hour = np.asarray(loc.hour)
-    pv = pv_fc.to_numpy() / PV_SCALE_MW
+    pv = pv_fc.to_numpy() / pv_scale_mw
     pvh = np.column_stack([pv * (hour == h) for h in range(5, 22)])
     hdd = np.clip(16.0 - temp.to_numpy(), 0, None) / 10.0
     hddp = np.column_stack([hdd * ((hour >= a) & (hour < b)) for a, b in [(0, 6), (6, 12), (12, 18), (18, 24)]])
@@ -92,7 +101,7 @@ def normal_features(index: pd.DatetimeIndex, pv_fc: pd.Series, temp: pd.Series) 
 
 def normal_forecast(y: pd.Series, data: RealData, lag: int = 2, window: int = 56, lam: float = 0.1) -> pd.Series:
     """Supplier's normal forecast: no prices, refitted daily on meters up to D-2."""
-    X = normal_features(y.index, data.pv_fc, data.temp)
+    X = normal_features(y.index, data.pv_fc, data.temp, data.pv_scale_mw, data.tz)
     yy = y.to_numpy()
     day = _day_codes(y.index)
     fc = np.full(len(yy), np.nan)
@@ -156,7 +165,7 @@ def heldout(y: pd.Series, data: RealData, keep) -> pd.DataFrame:
 def joint_forecast(y: pd.Series, data: RealData, extra: np.ndarray, nonneg: bool, lag: int = 2,
                    window: int = 56, lam: float = 0.1) -> tuple[pd.Series, pd.DataFrame]:
     """Ridge on [normal features | extra]; extra columns unpenalised and optionally >= 0."""
-    Xn = normal_features(y.index, data.pv_fc, data.temp)
+    Xn = normal_features(y.index, data.pv_fc, data.temp, data.pv_scale_mw, data.tz)
     X = np.column_stack([Xn, extra])
     k_n, k_e = Xn.shape[1], extra.shape[1]
     yy = y.to_numpy()

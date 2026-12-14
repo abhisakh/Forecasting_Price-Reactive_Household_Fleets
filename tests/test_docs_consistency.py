@@ -724,6 +724,54 @@ def test_the_storenet_price_response_comes_from_the_artifact(findings):
         assert v in flat, f"the findings should quote {v}"
 
 
+def test_the_storenet_claims_match_the_artifact(findings, readme):
+    """Step 26: the claimed fleet on the real households, both arms."""
+    claims = pd.read_csv(ROOT / "outputs" / "study_16_storenet_model" / "claims.csv",
+                         index_col=0)
+    a = claims.loc["A: batteries present", "claimed_total"]
+    b = claims.loc["B: batteries removed", "claimed_total"]
+    # the placebo arm must not claim LESS than the arm that holds the batteries:
+    # that is the whole point of the negative result
+    assert b >= a, "the placebo arm claiming less would be a different (better) story"
+
+    for text, name in ((findings, "findings"), (readme, "README")):
+        flat = text.replace("**", "").replace("\u2212", "-")
+        assert f"{a:.2f}" in flat, f"the {name} must quote the arm A total {a:.2f}"
+        assert f"{b:.2f}" in flat, f"the {name} must quote the arm B total {b:.2f}"
+        for v in ("95.1", "-0.076", "-0.027"):
+            assert v in flat, f"the {name} must quote {v}"
+
+    # no price-driven family may be claimed in either arm
+    price_families = ("cheapest_n", "threshold", "staggered", "batt_fleet", "optimizer_fleet")
+    for fam in price_families:
+        assert claims[fam].max() == 0.0, f"{fam} must not be claimed on the StoreNet data"
+
+
+def test_the_portfolio_size_ladder_matches_the_artifact(findings, readme):
+    """Step 27: the normal forecast's fit by portfolio size."""
+    lad = pd.read_csv(ROOT / "outputs" / "study_17_portfolio_size" / "ladder.csv")
+    assert list(lad.homes) == [20, 40, 82, 176, 461, 1238]
+    # the fit must improve with the portfolio, monotonically
+    assert lad.normal_r2.is_monotonic_increasing
+    assert lad.normal_mae_pct.is_monotonic_decreasing
+
+    def _flat(text: str) -> str:
+        return text.replace("**", "").replace("\u2212", "-")
+
+    # the findings carry the whole ladder; the README carries the two ends of it
+    for h, r2, pct in zip(lad.homes, lad.normal_r2, lad.normal_mae_pct):
+        assert f"{r2:.4f}" in _flat(findings), f"the findings must quote R2 {r2:.4f} for {h} homes"
+        quoted = f"{pct * 100:.1f}"
+        assert f"{quoted} %" in _flat(findings) or f"{quoted}%" in _flat(findings), (
+            f"the findings must quote the residual {quoted} % for {h} homes")
+    for h, r2, pct in ((lad.homes.iloc[0], lad.normal_r2.iloc[0], lad.normal_mae_pct.iloc[0]),
+                        (lad.homes.iloc[-1], lad.normal_r2.iloc[-1], lad.normal_mae_pct.iloc[-1])):
+        assert f"{r2:.4f}" in _flat(readme), f"the README must quote R2 {r2:.4f} for {h} homes"
+        quoted = f"{pct * 100:.1f}"
+        assert f"{quoted} %" in _flat(readme) or f"{quoted}%" in _flat(readme), (
+            f"the README must quote the residual {quoted} % for {h} homes")
+
+
 def test_the_market_side_counterpart_is_cited_correctly(findings, readme):
     """Step 25: the Fraunhofer ISE reference and the scope numbers."""
     flat = findings.replace(" ", "").replace("\u00a0", "").replace("\u2212", "-")

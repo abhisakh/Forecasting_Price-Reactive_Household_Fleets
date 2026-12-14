@@ -29,6 +29,7 @@ PAGES = [
     ("overview", "Overview"),
     ("market", "Market context"),
     ("synthetic", "A & B: synthetic homes"),
+    ("storenet", "Real batteries (StoreNet)"),
     ("realcheck", "Real-data check"),
     ("study_c", "C: real feeders"),
     ("study_d", "D: foreign herd"),

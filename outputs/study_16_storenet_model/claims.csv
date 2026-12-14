@@ -1,0 +1,3 @@
+arm,cheapest_n,threshold,staggered,batt_fleet,optimizer_fleet,ev_cheapest_fleet,ev_continuous_fleet,ev_limit_fleet,pv_batt_fleet,claimed_total
+A: batteries present,0.000,0.000,0.000,0.000,0.000,0.005,0.464,0.212,0.000,0.681
+B: batteries removed,0.000,0.000,0.000,0.000,0.000,0.000,0.467,0.413,0.000,0.880

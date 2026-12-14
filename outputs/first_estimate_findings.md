@@ -1119,6 +1119,110 @@ series is recoverable from the measured flows (import = consumption + charge −
 discharge), so the model can be given the meter series alone and asked to recover the
 classification.
 
+## Step 26 – the model on REAL households with REAL batteries: the StoreNet test
+
+This is the north star on real data, with no simulated herd anywhere.
+
+**The data.** The StoreNet community (Dingle, Ireland, 2020): 20 households, each with a
+3.3 kW / 10 kWh sonnen battery on a day/night tariff, ten of them also with 2.4 kW of
+rooftop PV, measured every minute (consumption, PV, battery charge, battery discharge,
+state of charge). Resampled to 15 minutes: 35,136 quarter-hours. The portfolio's mean load
+is 11.3 kW, the mean grid exchange 10.5 kW with the batteries and 9.2 kW without them, and
+the PV peaks at 18.2 kW.
+
+**The two arms, which is what makes this clean.** Arm A is the grid series as measured;
+arm B is the *same* series with the battery removed (consumption − PV production). Same
+households, same weather, same price, one measured component taken out. The difference
+between the arms is exactly the batteries' contribution: no overlay, no simulation.
+
+**The truth.** 20 batteries: ten in the PV households (grid-charged share 35–74 %) and ten
+in the no-PV households (grid-charged share 100 %, and price-following on the raw numbers:
+a −0.202 correlation with the wholesale price and 47.5 % of the charging in the day's
+cheapest quarter against 25 % by chance).
+
+**What the model was given:** the grid series only, the SEM day-ahead price, the PV and the
+temperature. Not the battery channel, not the consumption channel, not the state of charge.
+
+### The result: the model claims no fleet at all, in either arm
+
+| portfolio of 20 homes | cheapest_n | threshold | staggered | batt_fleet | optimiser | EV (3) | pv_batt | **total** |
+|---|---|---|---|---|---|---|---|---|
+| arm A – batteries present | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.68 | 0.0 | **0.68** |
+| arm B – batteries removed | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.88 | 0.0 | **0.88** |
+
+The placebo arm claims *more* fleet than the arm that actually contains twenty batteries.
+Per household the same: the median claimed count is 0.01–0.15 devices with the batteries
+and 0.00–0.15 without, against a truth of exactly one battery per home.
+
+### Why: the normal forecast absorbs the batteries
+
+The supplier's normal forecast (calendar × day type, plus PV and heating) has a per-slot
+*mean* over the training window. A battery that charges every night at the same hours is
+indistinguishable from a household that uses more electricity every night: both are part of
+that mean. Measured on the StoreNet portfolio:
+
+- the batteries' real grid effect: mean 1.4 kW, mean |effect| 6.3 kW, peak charging 66 kW;
+- the normal forecast absorbs **95.1 %** of it (6.0 of 6.3 kW);
+- what survives into the residual is 4.9 kW against a residual noise floor of 2.8 kW — an
+  SNR of 1.76 (2.13 for the ten grid-charged households).
+
+So the battery is not in the residual in any usable amount, and the fleet curves have
+nothing to grip.
+
+### And the second reason: these batteries are tariff-driven, not price-driven
+
+The surviving signal does correlate with the price — but only seasonally. On the raw daily
+series the correlation is +0.73; **after removing a 30-day centred mean from both series it
+is −0.076** for the portfolio and **−0.027** for the ten grid-charged households, i.e. an
+R² of 0.006 and 0.001 on the price. The −0.202 raw correlation measured in Step 24 was the
+same seasonal artefact.
+
+The StoreNet batteries charge at night because the tariff says night is cheap. They do not
+respond to the wholesale price. A detector whose entire subject is *price-driven* fleet
+behaviour therefore has nothing to detect here — not because the model is weak, but because
+the dataset does not contain the phenomenon.
+
+### What the StoreNet does give us
+
+1. **A real-data specificity control that passes.** Twenty real households with twenty real
+   batteries, none of them price-aware: the model claims 0.68 devices with the batteries and
+   0.88 without — no phantom price-aware fleet on real meters with real batteries.
+2. **The only public source of measured household battery behaviour** (charge, discharge and
+   state of charge at one-minute resolution), which is what a library of real battery
+   profiles has to be built from.
+3. **The honest limit of the north star:** tariff-driven batteries are invisible to a
+   price-response detector. That is a property of the batteries, not of the model, and it
+   belongs in the paper.
+
+## Step 27 – how many homes does the method actually need?
+
+The suspicion after Step 26 was the *portfolio size*, not the Irish data: the normal
+forecast has to absorb the ordinary load before the fleet's signature can be read out of
+what is left, and with few homes the ordinary load does not average out.
+
+Measured on real German data, by building portfolios of growing size out of the same 26
+feeders (Step 27 script), and fitting the normal forecast exactly as the detector does:
+
+| feeders | homes | portfolio load | normal forecast R² | residual as % of the load |
+|---|---|---|---|---|
+| 1 | 20 | 10.2 kW | 0.7197 | 38.3 % |
+| 2 | 40 | 19.2 kW | 0.8243 | 28.9 % |
+| 4 | 82 | 34.6 kW | 0.8704 | 23.7 % |
+| 8 | 176 | 77.1 kW | 0.8841 | 19.6 % |
+| 16 | 461 | 191.7 kW | 0.8959 | 16.1 % |
+| 26 | 1,238 | 401.5 kW | 0.9092 | 12.8 % |
+
+The fit improves monotonically and the noise floor falls by a factor of three from twenty
+homes to twelve hundred. The working point of the project — the full 1,238-home portfolio —
+sits at a residual of 12.8 % of the load, which is what lets a fleet's effect (46 % of the
+load for the 370-device herd) stand out of it. **Twenty homes is 60× below that working
+point**, and the residual there is 38 % of the load.
+
+Note also that the German 20-home portfolio fits *better* (R² 0.72) than the Irish
+20-home portfolio (R² 0.39 with the batteries, 0.63 without): the Irish fleet is 44 % of
+its own load, and 20 households with a battery each is a far noisier portfolio than 20
+German households without.
+
 ## Step 25 – the market-side counterpart: what a fleet of a given size does to the price
 There is a recent, directly comparable body of work on the **forward** question, and it is worth
 naming because it fixes our scope precisely.

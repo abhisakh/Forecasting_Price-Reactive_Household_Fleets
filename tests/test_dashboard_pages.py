@@ -34,6 +34,7 @@ PAGES = [
     ("overview", "Overview"),
     ("market", "Market context"),
     ("synthetic", "A & B: synthetic homes"),
+    ("storenet", "Real batteries (StoreNet)"),
     ("realcheck", "Real-data check"),
     ("study_c", "C: real feeders"),
     ("study_d", "D: foreign herd"),
@@ -76,7 +77,7 @@ def test_the_page_renders(func, title):
 # from a simulated one, and the dashboard mixes both. This is the defect
 # class the provenance panel exists to prevent, so its absence is a failure.
 PAGES_NEEDING_PROVENANCE = [
-    "overview", "market", "synthetic", "realcheck", "study_c", "study_d",
+    "overview", "market", "synthetic", "storenet", "realcheck", "study_c", "study_d",
     "study_e", "study_f",
 ]
 

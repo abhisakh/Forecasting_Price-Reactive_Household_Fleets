@@ -38,6 +38,8 @@ PAGE_GROUPS = {
     ],
     "Studies": [
         st.Page(pc.synthetic, title="A & B: synthetic homes", icon=":material/science:", url_path="studies-a-b"),
+        st.Page(pc.storenet, title="Real batteries (StoreNet)", icon=":material/battery_charging_full:",
+                url_path="real-batteries"),
         st.Page(pc.realcheck, title="Real-data check", icon=":material/query_stats:", url_path="real-data-check"),
         st.Page(pc.study_c, title="C: real feeders", icon=":material/home:", url_path="study-c"),
         st.Page(pc.study_d, title="D: foreign herd", icon=":material/groups:", url_path="study-d"),

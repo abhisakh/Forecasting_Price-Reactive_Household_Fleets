@@ -159,7 +159,8 @@ def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int
 def build_pv_battery_fleet(price: pd.Series, pv_fc_mw: pd.Series,
                            pv_kwp_per_home: np.ndarray, house_kwh_per_home: np.ndarray,
                            n_per_family: int = 60, seed: int = 999,
-                           cap_kwh: float = 10.0, pmax_kw: float = 5.0, eta: float = 0.95) -> pd.Series:
+                           cap_kwh: float = 10.0, pmax_kw: float = 5.0, eta: float = 0.95,
+                           pv_per_kwp: np.ndarray | None = None) -> pd.Series:
     """A PV-coupled SELF-CONSUMPTION battery fleet, kW per device (+ = import).
 
     A household with PV fills its battery from its own roof, so it is barely visible on the
@@ -175,7 +176,12 @@ def build_pv_battery_fleet(price: pd.Series, pv_fc_mw: pd.Series,
     measures.
     """
     from .strategies import MixConfig, desires, home_profiles
-    pv_per_kwp, load_shape = home_profiles(price.index, pv_fc_mw, None)
+    if pv_per_kwp is None:
+        pv_per_kwp, load_shape = home_profiles(price.index, pv_fc_mw, None)
+    else:
+        # a local profile: kW of output per kWp of installed PV
+        pv_per_kwp = np.asarray(pv_per_kwp, dtype=float)
+        load_shape = house_shape(price.index)
     rng = np.random.default_rng(seed)
     cfg = MixConfig()
     n_pv, n_house = len(pv_kwp_per_home), len(house_kwh_per_home)
