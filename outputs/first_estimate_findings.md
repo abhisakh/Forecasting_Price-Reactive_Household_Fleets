@@ -850,6 +850,76 @@ at the cost of some error on the rest.
    shorter window.** The count estimate itself should not be trusted for a herd below roughly
    100 devices in a 1,238-home portfolio — it is inflated by an order of magnitude.
 
+## Step 21 – does a DAILY aggregate throw away the charging and discharging? (`study_13_intraday_signal.py`)
+The objection to the detection figure: "you wrote one data point per day, but the hourly data was
+available; taking one per day misses the charging and discharging of a price-aware battery."
+
+**The resolution is about the PRICE, not the load.** What the model actually sees:
+
+| input | resolution over 2023-03 → 2025-03 |
+|---|---|
+| household load (FeederBW) | **quarter-hourly**, 96 points a day, the whole window |
+| day-ahead price (SMARD) | **hourly**, one value held across the four quarter-hours |
+| 15-minute day-ahead price | only from **2025-09-30** (91 distinct values in a day) |
+| the FIT | **quarter-hourly**: 70,176 rows, 288 quarter-hour calendar slots × 3 day types |
+
+So the weights ARE identified from the intra-day shape, and the 2023–25 price is the coarse input —
+the model cannot tell which of the four quarter-hours in an hour a price-following device chose.
+
+**What is daily is only the GATE STATISTIC**: `herd_signal(D) = mean over the 28-day training window
+of |A · w|` — a magnitude that discards WHEN the fleet trades, and, being a mean of absolute values,
+cannot tell a herd present every day from one present on a quarter of the days.
+
+This step measures whether a statistic that keeps the timing does better. Three per day:
+
+- **A magnitude** (what the repo uses): `mean |A · w|` over the window, kW per home.
+- **B price-following spread**: per day, mean(A · w) in the day's 4 cheapest hours minus the same in
+  the day's 4 dearest hours, median over the window. A price-aware fleet IMPORTS when the price is
+  low and EXPORTS when it is high, so this is strongly positive for one and ~0 for a clock.
+- **C within-day price correlation**: `corr(A · w, price)` within each day, median over the window.
+
+B and C are signed and averaged over hundreds of quarter-hours, so fitting noise CANCELS; A is an
+absolute value averaged, so noise ADDS.
+
+**The ranges (kW per home; C is a correlation):**
+
+| Case | A magnitude | B price spread | C price corr |
+|---|---|---|---|
+| no herd (placebo) | 0.0026 – 0.0130 | 0.0000 – 0.0355 | −0.551 – +0.186 |
+| own herd, 80 devices | 0.0388 – 0.0552 | 0.2356 – 0.3935 | −0.820 – −0.730 |
+| own herd, 371 devices | 0.1690 – 0.2264 | 1.1729 – 1.7771 | −0.824 – −0.726 |
+| foreign herd, 371 devices | 0.0397 – 0.0725 | 0.0617 – 0.3502 | −0.698 – −0.312 |
+| **passive herd, 371 devices (a clock)** | **0.0172 – 0.0627** | **0.0000 – 0.0348** | **−0.344 – +0.195** |
+| own herd on 1 day in 4 | 0.0055 – 0.1375 | 0.0061 – 1.0675 | −0.814 – −0.005 |
+
+**Three findings:**
+
+1. **The daily magnitude is NOT losing the detection.** It separates every price-aware herd from the
+   placebo with no overlap: 80 devices (0.0388 against a placebo ceiling of 0.0130), 371 devices
+   (0.1690), the foreign herd (0.0397). At the best threshold both A and B reach Youden J = 1.000
+   with 100 % precision and 100 % recall on all three. **The user's worry is not borne out for the
+   "is there a price-aware herd" question.**
+2. **But the magnitude cannot tell a price-aware herd from a passive one.** The passive herd — 371
+   devices charging on a fixed clock, no price response at all — sits at 0.0172–0.0627, entirely
+   ABOVE the placebo's ceiling of 0.0130. A says "there is a fleet" with J = 1.000, 100 % precision
+   and 100 % recall. **B and C correctly refuse it**: the passive herd's price spread is
+   0.0000–0.0348, inside the placebo's 0.0000–0.0355, and its correlation −0.344 to +0.195 is inside
+   the placebo's −0.551 to +0.186 (B's Youden J falls to 0.749, C's to 0.010).
+3. **The timing statistic is far sharper where it applies.** For the 371-device own herd the price
+   spread is 1.1729–1.7771 against a placebo ceiling of 0.0355 — a **50× gap**, against A's 13×.
+   And for a herd that trades on only a quarter of the days (a fleet with a price limit) the
+   magnitude is the weakest statistic: its range overlaps the placebo, and at the best threshold it
+   reaches only 86.2 % recall (B reaches 87.7 %), both at 100 % precision.
+
+**What this changes.** The gate can keep the daily magnitude — it works, and it is the statistic
+already validated in Step 15. But the claim this project makes is not "there is a fleet", it is
+"**there is a price-FOLLOWING fleet**", and that claim currently rests on the device-count split
+(Step 15: the price-following count rises 18.7× while the price-independent one does not move).
+Step 21 says the same thing can be read straight off the **gate**: B separates a price-aware herd
+from a passive one perfectly, and A cannot. **A passive herd — batteries on a fixed clock, or cars
+that charge on a clock — is exactly the case the project must not confuse with a price herd, and
+the daily magnitude confuses it.** The price-following spread is the statistic that does not.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

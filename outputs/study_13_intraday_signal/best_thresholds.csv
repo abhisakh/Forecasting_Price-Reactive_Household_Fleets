@@ -1,0 +1,16 @@
+scenario,statistic,threshold,precision,recall,youden_j,false_positive,tp,fp,fn,tn
+"own herd, 80 devices",A_magnitude,0.025880,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"own herd, 80 devices",B_price_spread,0.135549,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"own herd, 80 devices",C_price_corr,-0.819850,1.000000,0.001427,1.000000,0.000000,1,0,700,701
+"own herd, 371 devices",A_magnitude,0.090962,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"own herd, 371 devices",B_price_spread,0.604227,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"own herd, 371 devices",C_price_corr,-0.823790,1.000000,0.001427,1.000000,0.000000,1,0,700,701
+"foreign herd, 371 devices",A_magnitude,0.026343,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"foreign herd, 371 devices",B_price_spread,0.048600,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"foreign herd, 371 devices",C_price_corr,-0.696970,1.000000,0.001427,1.000000,0.000000,1,0,700,701
+"passive herd, 371 devices (a clock, no price)",A_magnitude,0.015094,1.000000,1.000000,1.000000,0.000000,701,0,0,701
+"passive herd, 371 devices (a clock, no price)",B_price_spread,0.032650,0.750000,0.004280,0.748573,0.001427,3,1,698,700
+"passive herd, 371 devices (a clock, no price)",C_price_corr,-0.304803,0.179310,0.037090,0.009553,0.169757,26,119,675,582
+own herd on 1 day in 4 (a price limit),A_magnitude,0.012958,1.000000,0.861626,1.000000,0.000000,604,0,97,701
+own herd on 1 day in 4 (a price limit),B_price_spread,0.040028,1.000000,0.877318,1.000000,0.000000,615,0,86,701
+own herd on 1 day in 4 (a price limit),C_price_corr,-0.813827,1.000000,0.001427,1.000000,0.000000,1,0,700,701

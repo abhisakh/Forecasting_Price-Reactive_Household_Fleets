@@ -438,6 +438,63 @@ def northstar():
              "So the count estimate should not be trusted below roughly 100 devices in a "
              "1,238-home portfolio.")
 
+    # ------------------------------------------------ intra-day timing
+    intra = D.csv("study_13_intraday_signal/daily_statistics.csv")
+    if intra is None:
+        return _missing("outputs/study_13_intraday_signal/")
+
+    st.subheader("10. Is a daily aggregate enough? The charging and discharging")
+    st.caption("The daily signal is a MAGNITUDE — it discards WHEN the fleet trades. Does that "
+               "matter? Left: how much fleet the model believes is out there. Right: how much "
+               "of it is price-driven — the fleet's import in the day's cheapest hours minus its "
+               "import in the dearest hours.")
+    scen_order = ["no herd (placebo)", "own herd, 80 devices", "own herd, 371 devices",
+                   "foreign herd, 371 devices", "passive herd, 371 devices (a clock, no price)",
+                   "own herd on 1 day in 4 (a price limit)"]
+    short_sc = {"no herd (placebo)": "no herd",
+                "own herd, 80 devices": "own 80",
+                "own herd, 371 devices": "own 371",
+                "foreign herd, 371 devices": "foreign 371",
+                "passive herd, 371 devices (a clock, no price)": "passive 371",
+                "own herd on 1 day in 4 (a price limit)": "1 day in 4"}
+    fig = make_subplots(rows=1, cols=2, subplot_titles=[
+        "A · the magnitude (what the gate uses now)",
+        "B · the price-following spread (keeps the timing)"],
+        horizontal_spacing=0.08)
+    for col, c_name in ((1, "A_magnitude"), (2, "B_price_spread")):
+        for sc in scen_order:
+            g = intra[intra.scenario == sc]
+            if g.empty:
+                continue
+            v = g[c_name].dropna()
+            if v.empty:
+                continue
+            is_ph = sc == "no herd (placebo)"
+            fig.add_trace(go.Box(y=v.to_numpy(), name=short_sc[sc], showlegend=False,
+                                 marker=dict(color=GREY if is_ph else BLUE),
+                                 line=dict(color=GREY if is_ph else BLUE),
+                                 fillcolor="rgba(0,0,0,0)",
+                                 hovertemplate="%{y:.4f}<extra>" + short_sc[sc] + "</extra>"),
+                          row=1, col=col)
+    fig.update_yaxes(type="log", row=1, col=1)
+    # explicit log ticks: plotly's default minor labels are unreadable
+    LT = [0.002, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 2]
+    fig.update_yaxes(tickvals=LT, ticktext=[f"{t:g}" for t in LT], row=1, col=1)
+    fig.update_layout(height=430, margin=dict(t=70, b=60, l=60, r=20),
+                      title=dict(text="A detects a FLEET; B detects a PRICE-FOLLOWING fleet",
+                                 x=0.05, xanchor="left", y=0.99))
+    fig.update_annotations(font=dict(size=12))
+    show(fig, intra[["scenario", "A_magnitude", "B_price_spread", "C_price_corr"]], key="ns11")
+    takeaway("The magnitude separates every price-aware herd from the placebo with no overlap — "
+             "so taking one number a day does NOT lose the detection. But it also fires on a PASSIVE "
+             "herd (371 devices on a fixed clock, no price response at all): the passive herd sits "
+             "above the placebo's ceiling, because the magnitude cannot tell a fleet from a "
+             "price-driven fleet. The price-following spread does: for a price-aware herd it is 1.17 "
+             "against a placebo of 0.036 — a 50× gap, against the magnitude's 13× — and for a passive "
+             "herd it is zero, inside the placebo. The daily magnitude is the right gate "
+             "statistic; the spread is the one that backs the claim that the fleet is "
+             "PRICE-FOLLOWING.")
+
 
 # ------------------------------------------------------------------------------------------ overview
 PAGES: dict = {}  # filled by app.py: url_path -> st.Page, used for links between pages

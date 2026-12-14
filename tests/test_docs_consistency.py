@@ -528,6 +528,54 @@ def test_the_fit_window_recommendation_comes_from_the_artifact(findings):
         f"ratio is {small.median():.2f}")
 
 
+def test_the_intraday_finding_comes_from_the_artifact(findings):
+    """Step 21: the magnitude must fire on a passive herd, the spread must not."""
+    out = ROOT / "outputs" / "study_13_intraday_signal"
+    for name in ("daily_statistics.csv", "best_thresholds.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_13_intraday_signal.py")
+    s = pd.read_csv(out / "daily_statistics.csv")
+    flat = findings.replace(" ", "").replace("\u00a0", "")
+
+    ph = s[s.scenario == "no herd (placebo)"]
+    passive = s[s.scenario.str.startswith("passive herd")]
+    own = s[s.scenario == "own herd, 371 devices"]
+    assert not passive.empty, "the artifact has no passive-herd scenario"
+
+    # the PLACEBO's magnitude ceiling
+    a_ph = float(ph["A_magnitude"].max())
+    # the PASSIVE herd's magnitude floor: ABOVE the placebo, so the magnitude
+    # cannot tell a price-aware herd from a passive one
+    a_pa = float(passive["A_magnitude"].min())
+    assert a_pa > a_ph, (
+        f"the write-up says the magnitude fires on a passive herd (its floor "
+        f"{a_pa:.4f} must be above the placebo ceiling {a_ph:.4f})")
+    assert f"{a_ph:.4f}" in flat, (
+        f"the findings should quote the placebo's magnitude ceiling {a_ph:.4f}")
+
+    # the price spread: the passive herd is INSIDE the placebo's range
+    b_ph_max = float(ph["B_price_spread"].max())
+    b_pa_max = float(passive["B_price_spread"].max())
+    assert b_pa_max <= b_ph_max, (
+        f"the write-up says the spread rejects a passive herd (its max "
+        f"{b_pa_max:.4f} must be inside the placebo's {b_ph_max:.4f})")
+
+    # and the spread is far sharper for a price-aware herd
+    b_own_min = float(own["B_price_spread"].min())
+    a_own_min = float(own["A_magnitude"].min())
+    assert b_own_min / b_ph_max > a_own_min / a_ph, (
+        "the write-up says the spread gives a bigger gap than the magnitude "
+        f"({b_own_min / b_ph_max:.0f}x against {a_own_min / a_ph:.0f}x)")
+
+    # every price-aware scenario must separate on the magnitude too
+    for scen in ("own herd, 80 devices", "own herd, 371 devices",
+                  "foreign herd, 371 devices"):
+        g = s[s.scenario == scen]
+        assert float(g["A_magnitude"].min()) > a_ph, (
+            f"the write-up says the magnitude separates the {scen} from the "
+            f"placebo with no overlap")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"
