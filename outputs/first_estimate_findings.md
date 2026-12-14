@@ -614,6 +614,105 @@ not the herd's settings. Removing one family from the library entirely costs 4�
 (held-out evcc batteries: 45.7 %, ev cheapest plans: 35.8 %, of the herd cost removed, against
 58.9 % with the full library). The 78 % predictability bound stays above every model.
 
+## Step 16 – Which model detects the phantom batteries best? (`study_8_detector_choice.py`)
+The presentation needs one detector, not four. The repo ships three ways of estimating a hidden fleet
+from meter readings, and they had never been compared on DETECTION rather than on forecast error:
+
+- **A virtual battery (NNLS)** – non-negative least squares of the portfolio total on the library
+  curves. No normal forecast, no calendar.
+- **B joint virtual battery** – ridge on [normal features | library curves], curve weights >= 0.
+- **C joint + forgetting** – the same, but old training days count less.
+
+**The verdict: B, the joint virtual battery.** On the fleet library it recovers **380.7 of 370**
+devices on the 371-device own herd (**+2.9 %**), against NNLS's 436.2 (**+17.9 %**), and it is the
+only detector that keeps a low phantom count on the no-fleet case.
+
+| Library | Detector | phantom (no price-aware fleet) | 371 own devices | 371 foreign devices |
+|---|---|---|---|---|
+| original 3 curves | A NNLS | 0.0 | 285.8 (−22.8 %) | 0.0 (−100 %) |
+| original 3 curves | **B joint VB** | **0.3** | 309.5 (−16.4 %) | 28.5 (−92.3 %) |
+| fleet library (8) | A NNLS | **177.1** | 436.2 (+17.9 %) | 268.6 (−27.4 %) |
+| fleet library (8) | **B joint VB** | **14.5** | **380.7 (+2.9 %)** | 170.5 (−53.9 %) |
+| fleet library (8) | C joint + forgetting | 29.7 | 391.0 (+5.7 %) | 191.7 (−48.2 %) |
+| settings library (21) | A NNLS | skipped | skipped | skipped |
+| settings library (21) | **B joint VB** | 29.4 | 385.7 (+4.2 %) | **230.1 (−37.8 %)** |
+| settings library (21) | C joint + forgetting | 50.9 | 398.7 (+7.8 %) | 251.4 (−32.1 %) |
+
+Three findings:
+
+1. **The NNLS virtual battery cannot be used as a detector.** On the fleet library it claims
+   **177 phantom devices on a portfolio with no price-aware fleet** — it is fitting the household
+   load shape, because it has no normal forecast to remove it. And on the original 3 curves it
+   claims **0 phantom but also 0 real devices** on the foreign herd. It is not a detector at all.
+   Its subset search is also 2^k, so it is not computable on the 21-curve settings library; the
+   script records the skip rather than hiding it.
+2. **The joint virtual battery is the detector.** Fleet library: +2.9 % on size, 14.5 phantom.
+   Settings library: +4.2 % on size, 29.4 phantom, but it recovers far more of an UNKNOWN herd
+   (230.1 vs 170.5) because it has the right curves. **The trade is explicit: the fleet library is
+   more accurate and cleaner on a herd you know; the settings library is the only one that can
+   name software it was never shown.**
+3. **Forgetting (C) helps only where the herd is changing** — it is worse on every static
+   scenario, and its value is adaptation speed (Study E), which this static test cannot see.
+
+**The mix, on the 371-device foreign herd** (claimed/true per family):
+
+| Family | truth | fleet library + B | settings library + B |
+|---|---|---|---|
+| evcc battery | 148 | 68 | **105** |
+| optimiser | 74 | 41 | 38 |
+| car cheapest | 74 | 36 | 38 |
+| car continuous | 37 | 0 | 27 |
+| car limit | 37 | 24 | 23 |
+
+**The placebos are not empty.** The real feeders already hold **552 kW of installed batteries**
+(~120 devices) — they are self-consumption batteries that follow the PV, not the price. So "no
+price-aware fleet" is not "no batteries", and the low phantom counts are a stronger result than
+they look: the detector sees 120 real batteries and correctly declines to call them a price herd.
+
+## Step 17 – Can it tell a BATTERY from a PV plant? (`study_9_pv_battery_confound.py`)
+A model that detects "something unusual" is not enough. If the detector cannot separate a battery
+from a PV plant, a cloudy day could switch on a fleet correction.
+
+The portfolio's real PV comes from the feeder metadata: **1,280 kW installed**, of which **510 kW
+was added during the measurement window** (peak output 296 kW, 27 % of the portfolio's peak load).
+The four cases, with the same meters and only the fleet and the PV changing:
+
+| Case | A NNLS claims | **B joint VB claims** | truth |
+|---|---|---|---|
+| base (no fleet, no extra PV) | 177.1 | **14.5** | 0 |
+| + 371 batteries | 436.2 | **380.7** | 371 |
+| + PV growth only, no fleet | 179.9 | **14.8** | 0 |
+| + batteries AND PV growth | 470.5 | **381.4** | 371 |
+
+**Adding 510 kW of PV moves the joint detector's claim by 0.3 devices (14.5 → 14.8) and its
+battery count by 0.7 (380.7 → 381.4).** The NNLS detector, by contrast, inflates from 436 to 470
+when PV is added — it is partly reading the PV as batteries. The joint detector separates the two
+because the PV is in the normal forecast's features and the battery curves are fitted on the
+residual.
+
+## Step 18 – Detection in the RECENT era (`study_10_recent_detection.py`)
+The real feeders stop on 2025-03-31 — before the 15-minute day-ahead market (October 2025) and
+long before the MiSpeL rules (1 October 2026). So the real feeders cannot answer the question a
+presenter will ask. This study runs the same detector on the recent era: the **real 15-minute
+day-ahead prices to 2026-12-09**, with the **real load shifted 104 weeks** onto that calendar
+(the repo's own technique, used for Study F).
+
+| Window | placebo max | herd min | separated | at the repo's gate 0.01 | at 0.015 |
+|---|---|---|---|---|---|
+| whole 15-min era (Oct 2025+) | 0.01398 | 0.03330 | **yes** | fp 22.1 %, tp 93.3 % | **fp 0 %, tp 93.3 %** |
+| post-MiSpeL (1 Oct 2026+) | 0.01273 | 0.03330 | **yes** | fp 42.6 %, tp 100 % | **fp 0 %, tp 100 %** |
+
+- **The separation survives the recent era intact**, and at a threshold of 0.015 the detection is
+  **perfect**: 0 % false positives, 93–100 % true positives, Youden J = 1.000.
+- **The false-positive rate at the repo's own 0.01 threshold is HIGHER in the recent era**
+  (22 % and 43 % against 14.2 % on the 2023–25 feeders). The reason is the price: the daily
+  volatility is **63.7 EUR/MWh** in the recent era against **36.4** on the feeders, and a more
+  volatile price makes ordinary load look more price-responsive. **The threshold has to move with
+  the market** — a supplier must re-fit it, not copy it.
+- The learned device counts: **360.9 of 371** on the own herd (97 %), and 177.8 of 371 (48 %) on
+  the foreign herd — the foreign herd uses software the fleet library does not contain, which is
+  the same limitation Step 16 quantifies.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

@@ -216,6 +216,9 @@ a fresh placebo on unused FeederBW feeders for a price-curves-only gate, cost-we
 | Step sensitivity | Do results depend on the reBAP step at zero? | `python scripts/step_sensitivity.py` | `outputs/step_sensitivity.csv` |
 | reBAP threshold (Step 14) | At what national herd size does the herd's own action move the reBAP the supplier settles against? | `python scripts/study_6_rebap_threshold.py` | `outputs/study_6_rebap_threshold/` |
 | **detection (Step 15) — the north star** | Can the model find the hidden fleet from meter readings alone, and name the software steering it? | `python scripts/study_7_detection.py` | `outputs/study_7_detection/` |
+| **detector choice (Step 16)** | Which of the repo's detectors recovers the fleet best: size, charging mix, and phantom count on the no-fleet case? | `python scripts/study_8_detector_choice.py` | `outputs/study_8_detector_choice/` |
+| **PV confound (Step 17)** | Can the model tell a battery from a PV plant and from ordinary load? | `python scripts/study_9_pv_battery_confound.py` | `outputs/study_9_pv_confound/` |
+| **recent-era detection (Step 18)** | Does the detection still work on the 15-minute-market / post-MiSpeL era (Oct 2025 - Dec 2026)? | `python scripts/study_10_recent_detection.py` | `outputs/study_10_recent_detection/` |
 | Imbalance sources | Share of imbalance variance from load, wind, solar forecast errors and batteries | `python scripts/imbalance_sources.py` | `outputs/imbalance_sources.csv/.png` |
 | Solar-battery trend 2019–2026 | Do home batteries leave a sunny/cloudy fingerprint in the imbalance? | `python scripts/solar_battery_trend.py` | `outputs/solar_battery_trend.csv/.png` |
 | Real feeder price response 2023–25 | Did FeederBW feeders with more batteries/EVs respond to the day-ahead price? | `python scripts/feeder_price_response.py` | `outputs/feederbw/price_response_*.{csv,txt}` |

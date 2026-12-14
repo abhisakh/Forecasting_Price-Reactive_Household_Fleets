@@ -144,6 +144,151 @@ def northstar():
              "multiplies by 18.7×, while the price-INDEPENDENT count (a car charging on a clock) does "
              "not move at all — 1.0×. The model is finding the price response.")
 
+    # ------------------------------------------------ which detector
+    sel = D.csv("study_8_detector_choice/summary.csv")
+    selfam = D.csv("study_8_detector_choice/per_family.csv")
+    pv = D.csv("study_9_pv_confound/claims.csv")
+    if sel is None or pv is None or selfam is None:
+        return _missing("outputs/study_8_detector_choice/")
+
+    st.subheader("5. Which detector do we use, and why")
+    st.caption("Three ways of estimating the hidden fleet from the same meter data. The columns to "
+               "read are the phantom count (what it claims on a portfolio with no price-aware "
+               "fleet) and how close the size comes to the truth.")
+    d = sel[sel.scenario.isin(["no price-aware fleet (placebo)", "371 price-aware devices",
+                               "371 foreign devices"])].copy()
+    d = d[d["family"].isna()] if "family" in d.columns else d
+    libs = ["fleet library (8 curves)", "settings library (21 curves)", "original 3 curves"]
+    # two panels: what it claims when the herd is there, and what it claims
+    # when it is not. One bar per detector; the library is a separate panel.
+    short = {"fleet library (8 curves)": "fleet library (8)",
+             "settings library (21 curves)": "settings library (21)",
+             "original 3 curves": "original (3)"}
+    dets = ["A virtual battery (NNLS)", "B joint virtual battery", "C joint + forgetting"]
+    short_det = ["A · NNLS", "B · joint VB", "C · + forgetting"]
+    scen_label = {"no price-aware fleet (placebo)": "no price-aware fleet (phantom)",
+                  "371 price-aware devices": "371 price-aware devices",
+                  "371 foreign devices": "371 foreign devices"}
+    fig = make_subplots(rows=1, cols=3, subplot_titles=[short[l] for l in libs],
+                        horizontal_spacing=0.08)
+    for col, lib in enumerate(libs, start=1):
+        sub = d[d.library == lib]
+        for scen, color in (("no price-aware fleet (placebo)", GREY),
+                            ("371 price-aware devices", BLUE),
+                            ("371 foreign devices", AQUA)):
+            s = sub[sub.scenario == scen].copy()
+            s = s[s.claimed_devices.notna()]
+            if s.empty:
+                continue
+            order = s.set_index("detector").reindex(dets)
+            fig.add_trace(go.Bar(x=short_det,
+                                 y=order.claimed_devices.astype(float),
+                                 name=scen_label[scen], legendgroup=scen,
+                                 showlegend=(col == 1),
+                                 marker=dict(color=color, cornerradius=4),
+                                 hovertemplate="%{x}<br>claims %{y:.0f} devices<extra></extra>"),
+                          row=1, col=col)
+    fig.update_layout(barmode="group", height=460,
+                      title="What each detector claims: grey is the phantom count",
+                      legend=dict(orientation="h", yanchor="bottom", y=-0.3, xanchor="left", x=0),
+                      margin=dict(t=70, b=100))
+    # the phantom count is the point of the chart, so every axis must start at 0
+    fig.update_yaxes(title_text="devices claimed", row=1, col=1, rangemode="tozero")
+    fig.update_yaxes(rangemode="tozero", row=1, col=2)
+    fig.update_yaxes(rangemode="tozero", row=1, col=3)
+    show(fig, d[["library", "detector", "scenario", "true_devices", "claimed_devices",
+                 "phantom_devices", "size_error_pct"]].round(3), key="ns5")
+    takeaway("The verdict is the JOINT virtual battery. On the fleet library it recovers 380.7 of "
+             "371 devices (+2.9 %) with only 14.5 phantom devices on the no-fleet case. The plain "
+             "NNLS virtual battery claims 177 phantom devices — it is fitting the household load "
+             "shape, because it has no normal forecast to remove it — so it is not a detector at "
+             "all. The settings library cannot name software it was never shown on its own; the "
+             "joint detector can, which is why the recommendation is the joint one.")
+
+    # ------------------------------------------------ PV confound
+    st.subheader("6. Can it tell a battery from a PV plant?")
+    st.caption("The portfolio's real PV, from the feeder metadata: 1,280 kW installed, of which "
+               "510 kW was added during the measurement window. The cases below change only the "
+               "fleet and the PV.")
+    fig = go.Figure()
+    order = ["base (no fleet, no extra PV)", "+ PV growth only (no fleet)",
+             "+ 371 batteries", "+ batteries AND PV growth"]
+    for det, color in (("B joint virtual battery", BLUE), ("A virtual battery (NNLS)", GREY)):
+        s = pv[pv.detector == det].copy()
+        s["scenario"] = pd.Categorical(s.scenario, categories=order, ordered=True)
+        s = s.sort_values("scenario")
+        fig.add_trace(go.Bar(x=s.scenario.astype(str), y=s.claimed_batteries.astype(float),
+                             name=det, marker=dict(color=color, cornerradius=4),
+                             hovertemplate="%{x}<br>claims %{y:.0f} devices<extra></extra>"))
+    fig.add_hline(y=371, line=dict(color=INK2, dash="dot", width=1.5),
+                  annotation_text="the truth: 371 devices", annotation_position="top",
+                  annotation_font_color=INK2)
+    fig.update_layout(title="Adding PV must not add batteries", barmode="group",
+                      yaxis_title="devices claimed", height=400)
+    show(fig, pv[["scenario", "detector", "true_batteries", "claimed_batteries"]], key="ns6")
+    takeaway("Adding 510 kW of PV moves the joint detector's claim by 0.3 devices (14.5 → 14.8) "
+             "and its battery count by 0.7 (380.7 → 381.4). The NNLS detector inflates from 436 to "
+             "470 when PV is added: it is partly reading the panels as batteries. The joint "
+             "detector separates them because PV sits in the normal forecast's features and the "
+             "battery curves are fitted on the residual.")
+
+    # ------------------------------------------------ recent era
+    rdet = D.csv("study_10_recent_detection/recent_detection.csv")
+    rsw = D.csv("study_10_recent_detection/threshold_sweep.csv")
+    rsig = D.csv("study_10_recent_detection/recent_signal.csv")
+    if rdet is None or rsw is None or rsig is None:
+        return _missing("outputs/study_10_recent_detection/")
+
+    st.subheader("7. Does it still work in the 15-minute / post-MiSpeL era?")
+    st.caption("The real feeders stop in March 2025 — before the 15-minute day-ahead market "
+               "(October 2025) and before the MiSpeL rules (1 October 2026). These are the real "
+               "15-minute prices to December 2026, with the real load shifted onto that calendar.")
+    rsig = rsig.copy()
+    rsig["day"] = pd.to_datetime(rsig["day"], utc=True)
+    fig = go.Figure()
+    for scen, color in (("no herd (placebo)", GREY),
+                        ("foreign herd, 371 devices", AQUA),
+                        ("own herd, 371 devices", BLUE)):
+        s = rsig[rsig.scenario == scen]
+        if s.empty:
+            continue
+        fig.add_trace(go.Scatter(x=s["day"], y=s["signal_kw_per_home"].astype(float),
+                                 mode="lines", name=scen, line=dict(color=color, width=1.4)))
+    fig.add_vline(x=pd.Timestamp("2026-10-01", tz="UTC"), line=dict(color=INK2, dash="dot"),
+                  annotation_text="MiSpeL: bidirectional home batteries",
+                  annotation_position="top", annotation_font_color=INK2)
+    fig.update_yaxes(type="log")
+    fig.update_layout(title="Herd signal in the recent era — the separation holds",
+                      xaxis_title="date", yaxis_title="kW per home (log)", height=420,
+                      hovermode="x unified")
+    show(fig, rdet.round(5), key="ns7")
+
+    fig = go.Figure()
+    for win, color in (("whole 15-min market era (Oct 2025+)", BLUE),
+                       ("post-MiSpeL (1 Oct 2026+)", AQUA)):
+        s = rsw[rsw.window == win]
+        if s.empty:
+            continue
+        fig.add_trace(go.Scatter(x=s.threshold.astype(float),
+                                 y=s.false_positive.astype(float), mode="lines+markers",
+                                 name=f"{win[:20]} · false positive",
+                                 line=dict(color=color, width=2), marker=dict(size=8),
+                                 hovertemplate="threshold %{x:.3f}<br>false positive %{y:.1%}<extra></extra>"))
+        fig.add_trace(go.Scatter(x=s.threshold.astype(float),
+                                 y=s.true_positive_foreign.astype(float), mode="lines+markers",
+                                 name=f"{win[:20]} · true positive",
+                                 line=dict(color=color, width=2, dash="dot"), marker=dict(size=8),
+                                 hovertemplate="threshold %{x:.3f}<br>true positive %{y:.1%}<extra></extra>"))
+    fig.update_layout(title="Detection rates in the recent era", xaxis_title="threshold, kW per home",
+                      yaxis_title="share of days", height=400)
+    show(fig, rsw.round(4), key="ns8")
+    takeaway("The separation survives the recent era intact, and at a threshold of 0.015 it is "
+             "PERFECT: 0 % false positives and 93–100 % true positives. But the false-positive "
+             "rate at the repo's own 0.01 threshold is HIGHER here (22 % and 43 %, against 14.2 % on "
+             "the 2023–25 feeders), because daily price volatility is 63.7 EUR/MWh against 36.4: a "
+             "more volatile price makes ordinary load look more price-responsive. The threshold has "
+             "to be re-fitted for the market, not copied.")
+
 
 # ------------------------------------------------------------------------------------------ overview
 PAGES: dict = {}  # filled by app.py: url_path -> st.Page, used for links between pages

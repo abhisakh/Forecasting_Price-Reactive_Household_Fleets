@@ -1,0 +1,4 @@
+scenario,true_devices,claimed_devices,signal_median,signal_p90,signal_max
+no herd (placebo),0,17.505544,0.008456,0.011106,0.013980
+"own herd, 371 devices",371,360.910496,0.206372,0.227356,0.234773
+"foreign herd, 371 devices",371,177.755231,0.055447,0.065617,0.074946

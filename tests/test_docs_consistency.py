@@ -328,6 +328,96 @@ def test_the_detection_claims_come_from_the_artifact(findings):
         f"claim is that it does not move")
 
 
+def test_the_detector_choice_comes_from_the_artifact(findings):
+    """Step 16's numbers must be the artifact's."""
+    out = ROOT / "outputs" / "study_8_detector_choice"
+    for name in ("summary.csv", "per_family.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_8_detector_choice.py")
+    s = pd.read_csv(out / "summary.csv")
+
+    # the verdict: the joint virtual battery on the fleet library recovers the
+    # own herd to within a few per cent
+    r = s[(s.library == "fleet library (8 curves)")
+          & (s.detector == "B joint virtual battery")
+          & (s.scenario == "371 price-aware devices")].iloc[0]
+    assert abs(r.size_error_pct) < 5.0, (
+        f"the joint VB's size error on the own herd is {r.size_error_pct:.1f} %; the "
+        f"write-up says +2.9 %")
+    assert f"{r.claimed_devices:.1f}" in findings, (
+        f"the findings should quote the joint VB's claim {r.claimed_devices:.1f}")
+
+    # the NNLS must NOT be usable: it must have a big phantom count
+    nnls = s[(s.library == "fleet library (8 curves)")
+             & (s.detector.str.startswith("A "))
+             & (s.scenario == "no price-aware fleet (placebo)")].iloc[0]
+    assert nnls.phantom_devices > 100, (
+        f"the NNLS detector's phantom count is {nnls.phantom_devices:.1f}; the "
+        f"write-up claims it cannot be used as a detector")
+    assert f"{nnls.phantom_devices:.1f}" in findings, (
+        f"the findings should quote the NNLS phantom count {nnls.phantom_devices:.1f}")
+
+    # and the joint VB's phantom count must be far smaller
+    jvb = s[(s.library == "fleet library (8 curves)")
+            & (s.detector == "B joint virtual battery")
+            & (s.scenario == "no price-aware fleet (placebo)")].iloc[0]
+    assert jvb.phantom_devices < nnls.phantom_devices / 5, (
+        f"the joint VB's phantom count ({jvb.phantom_devices:.1f}) is not far below "
+        f"the NNLS's ({nnls.phantom_devices:.1f})")
+
+
+def test_the_pv_confound_comes_from_the_artifact(findings):
+    """Step 17: PV must not be counted as batteries."""
+    p = ROOT / "outputs" / "study_9_pv_confound" / "claims.csv"
+    assert p.exists(), f"{p} is missing: run scripts/study_9_pv_battery_confound.py"
+    c = pd.read_csv(p)
+
+    jvb = c[c.detector == "B joint virtual battery"].set_index("scenario")
+    base = float(jvb.loc["base (no fleet, no extra PV)", "claimed_batteries"])
+    pv_only = float(jvb.loc["+ PV growth only (no fleet)", "claimed_batteries"])
+    batt = float(jvb.loc["+ 371 batteries", "claimed_batteries"])
+    both = float(jvb.loc["+ batteries AND PV growth", "claimed_batteries"])
+
+    # adding the PV must not move the claim
+    assert abs(pv_only - base) < 5.0, (
+        f"adding PV moved the joint detector's claim from {base:.1f} to {pv_only:.1f} "
+        f"devices; the write-up says it does not move it")
+    # and with both present the claim must stay near the battery truth
+    assert abs(both - batt) < 5.0, (
+        f"adding PV moved the battery claim from {batt:.1f} to {both:.1f}")
+    assert abs(batt - 371) / 371 < 0.10, (
+        f"the joint detector claims {batt:.1f} devices for a 371-device herd; the "
+        f"write-up says it recovers them to within a few per cent")
+
+
+def test_the_recent_era_detection_comes_from_the_artifact(findings):
+    """Step 18: the separation must survive the recent era."""
+    out = ROOT / "outputs" / "study_10_recent_detection"
+    for name in ("recent_detection.csv", "recent_signal.csv", "threshold_sweep.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_10_recent_detection.py")
+    sw = pd.read_csv(out / "threshold_sweep.csv")
+
+    # there must be a threshold with no false positives and full true positives
+    perfect = sw[(sw.false_positive == 0.0) & (sw.true_positive_foreign == 1.0)]
+    assert not perfect.empty, (
+        "the findings claim a perfect separation in the recent era; the sweep has none")
+    best = float(perfect.threshold.min())
+    assert f"{best:.3f}" in findings, (
+        f"the findings should quote the separating threshold {best:.3f}")
+
+    # and the signal must not overlap in either window
+    sig = pd.read_csv(out / "recent_signal.csv")
+    sig["day"] = pd.to_datetime(sig["day"], utc=True)
+    for label, start in (("whole", "2025-09-30"), ("post-MiSpeL", "2026-10-01")):
+        sub = sig[sig.day >= start]
+        p = sub[sub.scenario == "no herd (placebo)"].signal_kw_per_home
+        h = sub[sub.scenario == "foreign herd, 371 devices"].signal_kw_per_home
+        assert h.min() > p.max(), (
+            f"in the {label} window the herd signal ({h.min():.5f}) overlaps the "
+            f"placebo ({p.max():.5f})")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"

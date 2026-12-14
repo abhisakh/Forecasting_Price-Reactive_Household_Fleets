@@ -1,0 +1,9 @@
+scenario,detector,true_batteries,claimed_batteries,phantom,missed_by,families
+"base (no fleet, no extra PV)",A virtual battery (NNLS),0,177.1143,177.1143,0.0000,car cheapest 41; car continuous 33; car limit 103
+"base (no fleet, no extra PV)",B joint virtual battery,0,14.4948,14.4948,0.0000,car cheapest 1; car continuous 13; car limit 1
++ 371 batteries,A virtual battery (NNLS),371,436.1784,0.0000,-65.1784,car cheapest 56; car continuous 20; car limit 100; optimiser 7; original cheapest-n 121; original staggered 68; original threshold 63
++ 371 batteries,B joint virtual battery,371,380.6855,0.0000,-9.6855,car cheapest 6; car continuous 13; car limit 0; evcc battery 36; optimiser 27; original cheapest-n 135; original staggered 113; original threshold 51
++ PV growth only (no fleet),A virtual battery (NNLS),0,179.9271,179.9271,0.0000,car cheapest 41; car continuous 34; car limit 105
++ PV growth only (no fleet),B joint virtual battery,0,14.7933,14.7933,0.0000,car cheapest 1; car continuous 13; car limit 1
++ batteries AND PV growth,A virtual battery (NNLS),371,470.4511,0.0000,-99.4511,car cheapest 54; car continuous 23; car limit 102; evcc battery 11; optimiser 8; original cheapest-n 123; original staggered 86; original threshold 63
++ batteries AND PV growth,B joint virtual battery,371,381.4214,0.0000,-10.4214,car cheapest 6; car continuous 13; car limit 0; evcc battery 36; optimiser 27; original cheapest-n 135; original staggered 113; original threshold 51
