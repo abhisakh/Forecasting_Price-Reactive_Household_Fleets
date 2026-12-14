@@ -52,30 +52,63 @@ def northstar():
 
     st.subheader("1. Detection: the model's own daily signal")
     st.caption("How much fleet the model believes is out there, kW per home, on the real feeders, "
-               "one point per day. The placebo is the same feeders with no herd at all.")
-    fig = go.Figure()
-    series = [("no herd (placebo)", "no herd (placebo)", GREY, "dot"),
-              ("own herd, 80 devices", "own herd, 80 devices", BLUE, "solid"),
-              ("own herd, 371 devices", "own herd, 371 devices", BLUE, "solid"),
-              ("foreign herd, 371 devices", "foreign herd, 371 devices", AQUA, "solid")]
-    for lib, color in (("fleet library (8 curves)", BLUE), ("settings library (21 curves)", VIOLET)):
-        for key, scen, c, dash in series:
-            s = daily[(daily.library == lib) & (daily.scenario == scen)]
+               "one point per day. The placebo is the same feeders with no price-aware herd at all "
+               "(they already hold ~120 self-consumption batteries that follow the PV). "
+               "**Read each panel against its OWN placebo** — the two libraries are different "
+               "detectors and their placebo levels are not comparable.")
+    # two panels, one per library: the reader must not have to tell two
+    # identically-coloured lines apart
+    LIBPANEL = [("fleet library (8 curves)", "fleet library — 8 curves, one per behaviour family"),
+                ("settings library (21 curves)", "settings library — 21 curves, several per family")]
+    SERIES = [("no herd (placebo)", GREY, "dot"),
+              ("own herd, 80 devices", ORANGE, "solid"),
+              ("own herd, 371 devices", BLUE, "solid"),
+              ("foreign herd, 371 devices", AQUA, "solid")]
+    fig = make_subplots(rows=1, cols=2, subplot_titles=[t for _, t in LIBPANEL],
+                        horizontal_spacing=0.09)
+    for col, (lib, _) in enumerate(LIBPANEL, start=1):
+        sub = daily[daily.library == lib]
+        # that library's own placebo ceiling, drawn as the bar it must clear
+        pl = sub[sub.scenario == "no herd (placebo)"].signal_kw_per_home
+        if len(pl):
+            fig.add_hline(y=float(pl.max()), line=dict(color=GREY, dash="dot", width=1.5),
+                          row=1, col=col,
+                          annotation_text=f"this library's placebo ceiling ({pl.max():.4f})",
+                          annotation_position="bottom right", annotation_font_color=INK2)
+        for scen, c, dash in SERIES:
+            s = sub[sub.scenario == scen]
             if s.empty:
                 continue
             fig.add_trace(go.Scatter(x=s["day"].astype(float),
                                      y=s["signal_kw_per_home"].astype(float),
-                                     mode="lines", name=f"{lib[:16]} · {key}",
-                                     line=dict(color=c, width=1.4, dash=dash),
-                                     legendgroup=lib))
-    fig.add_hline(y=0.01, line=dict(color=INK2, dash="dot", width=1.5),
-                  annotation_text="the gate (0.01 kW/home)", annotation_position="top",
-                  annotation_font_color=INK2)
-    fig.update_yaxes(type="log")
-    fig.update_layout(title="Herd signal per day — a herd lifts it clear of the placebo",
-                      xaxis_title="day", yaxis_title="kW per home (log)",
-                      height=440, hovermode="x unified")
+                                     mode="lines", name=scen, legendgroup=scen,
+                                     showlegend=(col == 1),
+                                     line=dict(color=c, width=1.6, dash=dash),
+                                     hovertemplate="%{x} days<br>%{y:.4f} kW/home<extra>" + scen + "</extra>"),
+                          row=1, col=col)
+    fig.update_yaxes(type="log", row=1, col=1)
+    fig.update_yaxes(type="log", row=1, col=2)
+    # explicit log ticks: plotly's default minor labels (1, 5, 2, 0.1, 5, 2) are unreadable
+    TICKS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]
+    fig.update_yaxes(tickvals=TICKS, ticktext=[f"{t:g}" for t in TICKS], row=1, col=1)
+    fig.update_yaxes(tickvals=TICKS, ticktext=[f"{t:g}" for t in TICKS], row=1, col=2)
+    fig.update_layout(
+        title=dict(text="Herd signal per day — each library clears its OWN placebo",
+                   y=0.98, x=0.05, xanchor="left", yanchor="top"),
+        legend=dict(orientation="h", yanchor="bottom", y=-0.34, xanchor="left", x=0),
+        margin=dict(t=120, b=130, l=60, r=20),
+        yaxis_title="kW per home (log)",
+        height=460,
+        hovermode="x unified",
+    )
     show(fig, det.round(5), key="ns1")
+    takeaway("Both libraries separate — each one clears its OWN placebo. The fleet library's "
+             "placebo never exceeds 0.0130 and its herds start at 0.0388; the settings library's "
+             "placebo is nearly twice as high (0.0233) because 21 curves fit the noise better, "
+             "and its herds start at 0.0434. That is the trade: the settings library can name the "
+             "software and its setting (section 3's exact rank order), the fleet library is "
+             "quieter and more accurate on a herd you already know. The two are not comparable "
+             "numbers — read each panel against its own placebo.")
 
     st.subheader("2. Where the threshold should sit")
     fig = go.Figure()
@@ -83,21 +116,41 @@ def northstar():
         d = sweep[(sweep.library == lib) & (sweep.scenario == "foreign herd, 371 devices")]
         if d.empty:
             continue
+        short = ("fleet library" if lib.startswith("fleet") else "settings library")
         fig.add_trace(go.Scatter(x=d.threshold.astype(float),
                                  y=d.false_positive.astype(float), mode="lines+markers",
-                                 name=f"{lib[:16]} · false positive",
+                                 name=f"{short} · false positive",
                                  line=dict(color=color, width=2), marker=dict(size=8),
                                  hovertemplate="threshold %{x:.4f}<br>false positive %{y:.1%}<extra></extra>"))
         fig.add_trace(go.Scatter(x=d.threshold.astype(float),
                                  y=d.true_positive.astype(float), mode="lines+markers",
-                                 name=f"{lib[:16]} · true positive",
+                                 name=f"{short} · true positive",
                                  line=dict(color=color, width=2, dash="dot"), marker=dict(size=8),
                                  hovertemplate="threshold %{x:.4f}<br>true positive %{y:.1%}<extra></extra>"))
     fig.add_vline(x=0.01, line=dict(color=INK2, dash="dot"), annotation_text="the repo's gate",
                   annotation_position="top", annotation_font_color=INK2)
-    fig.update_layout(title="Detection rates against the threshold (foreign herd)",
-                      xaxis_title="herd signal threshold, kW per home",
-                      yaxis_title="share of days", height=420)
+    fig.update_layout(
+    title=dict(
+        text="Detection rates against the threshold (foreign herd)",
+        y=0.99,
+        x=0.05,
+        xanchor="left",
+        yanchor="top",
+    ),
+    legend=dict(
+        orientation="h",
+        yanchor="bottom",
+        y=-0.45,
+        xanchor="left",
+        x=0,
+    ),
+    margin=dict(t=60, b=170, l=60, r=20),
+    xaxis_title="herd signal threshold, kW per home",
+    yaxis_title="share of days",
+    height=440,
+    hovermode="x unified",
+    )
+
     show(fig, sweep.round(4), key="ns2")
     takeaway("At the repo's gate the model detects every herd and false-positives 14 % of the days "
              "with no herd (Youden J 0.858). The 21-curve settings library fits the noise better, so "
