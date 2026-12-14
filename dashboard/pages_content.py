@@ -297,6 +297,82 @@ def northstar():
              "more volatile price makes ordinary load look more price-responsive. The threshold has "
              "to be re-fitted for the market, not copied.")
 
+    # ------------------------------------------------ precision & recall
+    pr = D.csv("study_11_precision_recall/metrics.csv")
+    dil = D.csv("study_11_precision_recall/dilution.csv")
+    if pr is None or dil is None:
+        return _missing("outputs/study_11_precision_recall/")
+
+    st.subheader("8. Precision and recall — the herd is a RARE event")
+    st.caption("The gate is a decision the supplier acts on every day, and a herd is present on a "
+               "minority of days. Accuracy is therefore the wrong metric; these are the right ones.")
+    pr = pr[pr.positive_cut == 0.25].copy()
+    fig = go.Figure()
+    scens = ["20 devices, rolling in over days 250-400",
+             "371 devices, rolling in over days 250-400",
+             "371 devices, arriving late on day 600"]
+    short_scen = {"20 devices, rolling in over days 250-400": "20 devices",
+                  "371 devices, rolling in over days 250-400": "371, rolling in",
+                  "371 devices, arriving late on day 600": "371, late arrival"}
+    dets = ["joint VB, fleet library (8)", "joint VB + forgetting, fleet library (8)",
+            "NNLS virtual battery, fleet library (8)"]
+    for det, color in (("joint VB, fleet library (8)", BLUE),
+                       ("joint VB + forgetting, fleet library (8)", AQUA),
+                       ("NNLS virtual battery, fleet library (8)", GREY)):
+        vals, labels = [], []
+        for scen in scens:
+            g = pr[(pr.scenario == scen) & (pr.detector == det) & (pr.threshold == 0.015)]
+            if g.empty:
+                vals.append(np.nan)
+                continue
+            vals.append(float(g.iloc[0].precision))
+            labels.append(short_scen[scen])
+        fig.add_trace(go.Bar(x=labels, y=vals, name=det, marker=dict(color=color, cornerradius=4),
+                             hovertemplate="%{x}<br>precision %{y:.1%}<extra></extra>"))
+    fig.update_layout(title="Precision of the gate at the operating threshold (0.015)",
+                      barmode="group", yaxis_title="precision", yaxis_tickformat=".0%",
+                      height=380)
+    show(fig, pr[["scenario", "detector", "threshold", "precision", "recall", "f1",
+                  "youden_j", "base_rate", "accuracy", "always_no_accuracy"]], key="ns9")
+    takeaway("The NNLS detector's precision is exactly the base rate in every scenario — it "
+             "carries no information (Youden J of 0.000). The joint virtual battery reaches 96.9 % "
+             "precision and 100 % recall on the realistic late-arrival case, but only 56.1 % recall "
+             "when the herd is 20 devices: the minority class fails first. Precision also depends "
+             "on the base rate — at a 2 % herd prevalence the same detector's precision falls to "
+             "11.1 % — so a supplier must know how common a herd is in their own portfolio before "
+             "reading a precision off this.")
+
+    st.subheader("9. Where the imbalance bites: the count the fit claims")
+    st.caption("Recovered devices ÷ the devices actually present in the training window. Above 1 "
+               "means the fit is claiming devices that are not there.")
+    fig = go.Figure()
+    for scen, color in (("20 devices, rolling in over days 250-400", ORANGE),
+                        ("371 devices, rolling in over days 250-400", BLUE)):
+        g = dil[(dil.scenario == scen) & (dil.detector == "joint VB, fleet library (8)")]
+        if g.empty:
+            continue
+        buckets, vals = [], []
+        for lo, hi, name in ((0.02, 0.10, "2–10 %"), (0.10, 0.30, "10–30 %"),
+                             (0.30, 0.60, "30–60 %"), (0.60, 1.01, "60–100 %")):
+            gg = g[(g.window_share >= lo) & (g.window_share < hi)].ratio.dropna()
+            buckets.append(name)
+            vals.append(float(gg.median()) if len(gg) else np.nan)
+        fig.add_trace(go.Bar(x=buckets, y=vals, name=scen.split(",")[0],
+                             marker=dict(color=color, cornerradius=4),
+                             hovertemplate="%{x}<br>claims %{y:.2f}x the truth<extra></extra>"))
+    fig.add_hline(y=1.0, line=dict(color=INK2, dash="dot", width=1.5),
+                  annotation_text="exactly right", annotation_position="top",
+                  annotation_font_color=INK2)
+    fig.update_layout(title="The fit over-claims the count when the herd is small", barmode="group",
+                      yaxis_title="recovered ÷ true devices", height=380)
+    show(fig, dil.groupby(["scenario", "detector"]).ratio.median().reset_index(), key="ns10")
+    takeaway("For a 371-device herd the fit recovers almost exactly what is there (1.0×). For a "
+             "20-device herd it claims up to 11× what is there: a handful of herd-days in a mostly "
+             "herd-free window are best explained by scaling the curve up. Shortening the fitting "
+             "window makes it worse (34×), and the fit cannot go below 28 training days at all. "
+             "So the count estimate should not be trusted below roughly 100 devices in a "
+             "1,238-home portfolio.")
+
 
 # ------------------------------------------------------------------------------------------ overview
 PAGES: dict = {}  # filled by app.py: url_path -> st.Page, used for links between pages

@@ -1,0 +1,101 @@
+scenario,detector,window_share_lo,window_share_hi,days,recall_at_0.015
+"20 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.000000,0.020000,236,0.000000
+"20 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.020000,0.100000,16,0.000000
+"20 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.100000,0.250000,22,0.000000
+"20 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.250000,0.600000,53,0.301887
+"20 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.600000,1.010000,375,0.597333
+"20 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.000000,0.020000,236,0.012712
+"20 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.020000,0.100000,16,0.437500
+"20 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.100000,0.250000,22,1.000000
+"20 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.250000,0.600000,53,1.000000
+"20 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.600000,1.010000,375,0.858667
+"20 devices, rolling in over days 250-400","joint VB, settings library (21)",0.000000,0.020000,236,0.139831
+"20 devices, rolling in over days 250-400","joint VB, settings library (21)",0.020000,0.100000,16,1.000000
+"20 devices, rolling in over days 250-400","joint VB, settings library (21)",0.100000,0.250000,22,1.000000
+"20 devices, rolling in over days 250-400","joint VB, settings library (21)",0.250000,0.600000,53,1.000000
+"20 devices, rolling in over days 250-400","joint VB, settings library (21)",0.600000,1.010000,375,0.952000
+"20 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.000000,0.020000,257,1.000000
+"20 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.020000,0.100000,16,1.000000
+"20 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.100000,0.250000,22,1.000000
+"20 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.250000,0.600000,53,1.000000
+"20 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.600000,1.010000,375,1.000000
+"80 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.000000,0.020000,236,0.000000
+"80 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.020000,0.100000,16,0.000000
+"80 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.100000,0.250000,22,0.045455
+"80 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.250000,0.600000,53,1.000000
+"80 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.600000,1.010000,375,1.000000
+"80 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.000000,0.020000,236,0.016949
+"80 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.020000,0.100000,16,0.812500
+"80 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.100000,0.250000,22,1.000000
+"80 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.250000,0.600000,53,1.000000
+"80 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.600000,1.010000,375,1.000000
+"80 devices, rolling in over days 250-400","joint VB, settings library (21)",0.000000,0.020000,236,0.139831
+"80 devices, rolling in over days 250-400","joint VB, settings library (21)",0.020000,0.100000,16,1.000000
+"80 devices, rolling in over days 250-400","joint VB, settings library (21)",0.100000,0.250000,22,1.000000
+"80 devices, rolling in over days 250-400","joint VB, settings library (21)",0.250000,0.600000,53,1.000000
+"80 devices, rolling in over days 250-400","joint VB, settings library (21)",0.600000,1.010000,375,1.000000
+"80 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.000000,0.020000,257,1.000000
+"80 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.020000,0.100000,16,1.000000
+"80 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.100000,0.250000,22,1.000000
+"80 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.250000,0.600000,53,1.000000
+"80 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.600000,1.010000,375,1.000000
+"371 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.000000,0.020000,236,0.000000
+"371 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.020000,0.100000,16,0.062500
+"371 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.100000,0.250000,22,1.000000
+"371 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.250000,0.600000,53,1.000000
+"371 devices, rolling in over days 250-400","joint VB, fleet library (8)",0.600000,1.010000,375,1.000000
+"371 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.000000,0.020000,236,0.038136
+"371 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.020000,0.100000,16,1.000000
+"371 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.100000,0.250000,22,1.000000
+"371 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.250000,0.600000,53,1.000000
+"371 devices, rolling in over days 250-400","joint VB + forgetting, fleet library (8)",0.600000,1.010000,375,1.000000
+"371 devices, rolling in over days 250-400","joint VB, settings library (21)",0.000000,0.020000,236,0.139831
+"371 devices, rolling in over days 250-400","joint VB, settings library (21)",0.020000,0.100000,16,1.000000
+"371 devices, rolling in over days 250-400","joint VB, settings library (21)",0.100000,0.250000,22,1.000000
+"371 devices, rolling in over days 250-400","joint VB, settings library (21)",0.250000,0.600000,53,1.000000
+"371 devices, rolling in over days 250-400","joint VB, settings library (21)",0.600000,1.010000,375,1.000000
+"371 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.000000,0.020000,257,1.000000
+"371 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.020000,0.100000,16,1.000000
+"371 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.100000,0.250000,22,1.000000
+"371 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.250000,0.600000,53,1.000000
+"371 devices, rolling in over days 250-400","NNLS virtual battery, fleet library (8)",0.600000,1.010000,375,1.000000
+"371 devices, sudden arrival on day 365","joint VB, fleet library (8)",0.000000,0.020000,338,0.000000
+"371 devices, sudden arrival on day 365","joint VB, fleet library (8)",0.020000,0.100000,2,0.500000
+"371 devices, sudden arrival on day 365","joint VB, fleet library (8)",0.100000,0.250000,5,1.000000
+"371 devices, sudden arrival on day 365","joint VB, fleet library (8)",0.250000,0.600000,9,1.000000
+"371 devices, sudden arrival on day 365","joint VB, fleet library (8)",0.600000,1.010000,348,1.000000
+"371 devices, sudden arrival on day 365","joint VB + forgetting, fleet library (8)",0.000000,0.020000,338,0.257396
+"371 devices, sudden arrival on day 365","joint VB + forgetting, fleet library (8)",0.020000,0.100000,2,1.000000
+"371 devices, sudden arrival on day 365","joint VB + forgetting, fleet library (8)",0.100000,0.250000,5,1.000000
+"371 devices, sudden arrival on day 365","joint VB + forgetting, fleet library (8)",0.250000,0.600000,9,1.000000
+"371 devices, sudden arrival on day 365","joint VB + forgetting, fleet library (8)",0.600000,1.010000,348,1.000000
+"371 devices, sudden arrival on day 365","joint VB, settings library (21)",0.000000,0.020000,338,0.369822
+"371 devices, sudden arrival on day 365","joint VB, settings library (21)",0.020000,0.100000,2,1.000000
+"371 devices, sudden arrival on day 365","joint VB, settings library (21)",0.100000,0.250000,5,1.000000
+"371 devices, sudden arrival on day 365","joint VB, settings library (21)",0.250000,0.600000,9,1.000000
+"371 devices, sudden arrival on day 365","joint VB, settings library (21)",0.600000,1.010000,348,1.000000
+"371 devices, sudden arrival on day 365","NNLS virtual battery, fleet library (8)",0.000000,0.020000,359,1.000000
+"371 devices, sudden arrival on day 365","NNLS virtual battery, fleet library (8)",0.020000,0.100000,2,1.000000
+"371 devices, sudden arrival on day 365","NNLS virtual battery, fleet library (8)",0.100000,0.250000,5,1.000000
+"371 devices, sudden arrival on day 365","NNLS virtual battery, fleet library (8)",0.250000,0.600000,9,1.000000
+"371 devices, sudden arrival on day 365","NNLS virtual battery, fleet library (8)",0.600000,1.010000,348,1.000000
+"371 devices, arriving late on day 600","joint VB, fleet library (8)",0.000000,0.020000,573,0.000000
+"371 devices, arriving late on day 600","joint VB, fleet library (8)",0.020000,0.100000,2,0.000000
+"371 devices, arriving late on day 600","joint VB, fleet library (8)",0.100000,0.250000,4,1.000000
+"371 devices, arriving late on day 600","joint VB, fleet library (8)",0.250000,0.600000,10,1.000000
+"371 devices, arriving late on day 600","joint VB, fleet library (8)",0.600000,1.010000,113,1.000000
+"371 devices, arriving late on day 600","joint VB + forgetting, fleet library (8)",0.000000,0.020000,573,0.164049
+"371 devices, arriving late on day 600","joint VB + forgetting, fleet library (8)",0.020000,0.100000,2,0.500000
+"371 devices, arriving late on day 600","joint VB + forgetting, fleet library (8)",0.100000,0.250000,4,1.000000
+"371 devices, arriving late on day 600","joint VB + forgetting, fleet library (8)",0.250000,0.600000,10,1.000000
+"371 devices, arriving late on day 600","joint VB + forgetting, fleet library (8)",0.600000,1.010000,113,1.000000
+"371 devices, arriving late on day 600","joint VB, settings library (21)",0.000000,0.020000,573,0.268761
+"371 devices, arriving late on day 600","joint VB, settings library (21)",0.020000,0.100000,2,1.000000
+"371 devices, arriving late on day 600","joint VB, settings library (21)",0.100000,0.250000,4,1.000000
+"371 devices, arriving late on day 600","joint VB, settings library (21)",0.250000,0.600000,10,1.000000
+"371 devices, arriving late on day 600","joint VB, settings library (21)",0.600000,1.010000,113,1.000000
+"371 devices, arriving late on day 600","NNLS virtual battery, fleet library (8)",0.000000,0.020000,594,1.000000
+"371 devices, arriving late on day 600","NNLS virtual battery, fleet library (8)",0.020000,0.100000,2,1.000000
+"371 devices, arriving late on day 600","NNLS virtual battery, fleet library (8)",0.100000,0.250000,4,1.000000
+"371 devices, arriving late on day 600","NNLS virtual battery, fleet library (8)",0.250000,0.600000,10,1.000000
+"371 devices, arriving late on day 600","NNLS virtual battery, fleet library (8)",0.600000,1.010000,113,1.000000

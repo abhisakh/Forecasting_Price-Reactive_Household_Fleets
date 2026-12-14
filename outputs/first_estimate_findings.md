@@ -719,6 +719,137 @@ day-ahead prices to 2026-12-09**, with the **real load shifted 104 weeks** onto 
   the same limitation Step 16 quantifies. (As in Step 16, 371 is requested and 370 simulated,
   because the rounding is per strategy.)
 
+## Step 19 – Precision and recall, because the herd is a RARE event (`study_11_precision_recall.py`)
+The repo reported false-positive and true-positive rates (Youden's J) and MAE, and **no precision or
+recall anywhere**. That was the wrong metric for this problem, and this step measures the right ones.
+
+Two different things are imbalanced, and they need different fixes.
+
+**A. THE DECISION IS RARE-EVENT.** The gate is a binary decision the supplier acts on every day:
+"is there a price-aware herd — switch the fleet correction on, or leave it off?" A herd is present on
+a MINORITY of days (before the rules change, on none of them). So **accuracy is worthless here, and
+worse than useless it is threshold-dependent**: on the late-arrival scenario (the herd on 17.5 % of
+days) a gate that always answers "no herd" scores **82.5 % accuracy**, while the joint virtual
+battery scores **31.5 %** at a loose threshold — 51 points WORSE than never firing — and **99.4 %**
+at the operating threshold of 0.015. The same detector, the same data, a 68-point swing in accuracy
+from moving the threshold, while its precision only goes from 20.4 % to 96.9 %. **Precision and
+recall are the metrics that mean something.**
+
+**B. THE FITTING WINDOW IS IMBALANCED.** The gate's signal is the mean |fitted herd| over a 28-day
+window ending at D-2. If the herd arrived recently, most of that window has no herd in it, so the
+weights are diluted by the herd-free days and both the recovered count and the signal under-state
+what is there. That is a property of the FIT, not of the threshold.
+
+Scenarios: a herd that **rolls in** over days 250–400 (the realistic adoption path), a **sudden
+arrival** on day 365, a herd **arriving late** on day 600 (most of the history herd-free — the
+realistic rare-event case), at 20, 80 and 371 devices. Outputs:
+`outputs/study_11_precision_recall/{metrics,dilution,recall_by_size}.csv`.
+
+**Precision and recall at the repo's operating threshold (0.015), positive cut 0.25:**
+
+| Scenario | Detector | Precision | Recall | F1 | Youden J | Accuracy | Always-"no" |
+|---|---|---|---|---|---|---|---|
+| 20 devices, rolling in | **joint VB, fleet library** | **100.0 %** | **56.1 %** | 71.9 % | 0.561 | 73.2 % | 39.0 % |
+| 20 devices, rolling in | joint VB + forgetting | 92.1 % | **87.6 %** | 89.8 % | 0.759 | 87.9 % | 39.0 % |
+| 20 devices, rolling in | joint VB, settings library | 85.2 % | **95.8 %** | 90.2 % | 0.699 | 87.3 % | 39.0 % |
+| 20 devices, rolling in | NNLS virtual battery | 59.2 % | 100.0 % | 74.4 % | **0.000** | 59.2 % | 40.8 % |
+| 80 devices, rolling in | **joint VB, fleet library** | **99.8 %** | 100.0 % | 99.9 % | 0.996 | 99.9 % | 39.0 % |
+| 80 devices, rolling in | joint VB + forgetting | 91.6 % | 100.0 % | 95.6 % | 0.858 | 94.4 % | 39.0 % |
+| 80 devices, rolling in | joint VB, settings library | 85.8 % | 100.0 % | 92.3 % | 0.741 | 89.9 % | 39.0 % |
+| 371 devices, rolling in | **joint VB, fleet library** | **94.9 %** | 100.0 % | 97.4 % | 0.916 | 96.7 % | 39.0 % |
+| 371 devices, rolling in | joint VB + forgetting | 90.1 % | 100.0 % | 94.8 % | 0.828 | 93.3 % | 39.0 % |
+| 371 devices, rolling in | joint VB, settings library | 85.8 % | 100.0 % | 92.3 % | 0.741 | 89.9 % | 39.0 % |
+| 371 devices, sudden arrival | **joint VB, fleet library** | **98.3 %** | 100.0 % | 99.2 % | 0.983 | 99.1 % | 49.1 % |
+| 371 devices, sudden arrival | joint VB + forgetting | 79.2 % | 100.0 % | 88.4 % | 0.728 | 86.6 % | 49.1 % |
+| 371 devices, sudden arrival | joint VB, settings library | 73.0 % | 100.0 % | 84.4 % | 0.617 | 81.2 % | 49.1 % |
+| 371 devices, arriving late | **joint VB, fleet library** | **96.9 %** | 100.0 % | 98.4 % | 0.993 | 99.4 % | 82.5 % |
+| 371 devices, arriving late | joint VB + forgetting | 55.4 % | 100.0 % | 71.3 % | 0.829 | 85.9 % | 82.5 % |
+| 371 devices, arriving late | joint VB, settings library | 43.5 % | 100.0 % | 60.6 % | 0.724 | 77.2 % | 82.5 % |
+| 371 devices, arriving late | NNLS virtual battery | 17.0 % | 100.0 % | 29.1 % | **0.000** | 17.0 % | 83.0 % |
+
+**Three findings:**
+
+1. **The NNLS detector carries ZERO information about the gate.** Its Youden J is **exactly 0.000**
+   at every threshold from 0.005 to 0.030, in every scenario, and never above 0.088 anywhere in
+   the sweep. Its precision is exactly the base rate (17.0 % at a 17.0 % base rate, 59.2 % at
+   59.2 %). It fires on a fixed share of days regardless of whether a herd is there — which is
+   Step 16's phantom count seen from the other side. **A Youden J of 0.000 is the cleanest possible
+   statement that a detector is useless**, and the repo had been reporting J ≈ 0.9 for it.
+2. **The minority class's recall collapses on a SMALL herd.** With 20 devices the joint virtual
+   battery finds them on only **56.1 %** of the days it should. Split by the herd's size in the
+   training window: 0 % recall while the herd is under 10 % of full size, 30 % at 25–60 %, and only
+   **60 %** once the herd is at full size. The forgetting variant recovers most of that
+   (87.6 % overall, 86 % at full size) and the settings library more so (95.8 %), but both pay for
+   it in precision.
+3. **Precision depends on the base rate, so it does not transfer between portfolios.** Holding the
+   detector's behaviour fixed and rescaling to a rarer herd, the joint virtual battery's precision
+   falls from **96.9 %** (at a 17.5 % base rate) to **55.3 %** at a 10 % herd prevalence and
+   **11.1 %** at 2 %. The NNLS falls to the prevalence itself (10.0 % and 2.0 %) — no information.
+   **A supplier must know how common a herd is in their own portfolio before they can read a
+   precision off this.**
+
+**The trade the fit makes.** The forgetting factor (which down-weights old training days, so the
+window holds more herd-days) buys recall on small herds and costs precision on large ones — at
+0.015 it is the worst detector on the late-arrival scenario (55.4 % precision against the fleet
+library's 96.9 %). The settings library sits in between. The fleet library with a plain fit is the
+precision-optimal choice; the forgetting or settings variants are the recall-optimal ones. **Which
+one to use depends on the cost of a miss versus the cost of a false alarm, and that is the
+supplier's decision, not the model's.**
+
+## Step 20 – the FIT is where the imbalance bites: how long should the window be? (`study_12_fit_window.py`)
+Step 19 found the gate's recall collapsing on a small herd and the recovered count badly
+over-claimed. Both point at one mechanism: **the fit's training window is mostly herd-free**, so
+the curves are scaled up to explain the few herd-days in it.
+
+The joint virtual battery fits on a 56-day window ending at D-2, while the gate's signal uses a
+28-day window. This step measures the mechanism and tests the obvious remedy — shorten the fit
+window so it holds more herd-days.
+
+**The dilution** (recovered devices ÷ devices actually in the window):
+
+| Scenario | Fit window | share 2–10 % | 10–30 % | 30–60 % | 60–100 % |
+|---|---|---|---|---|---|
+| 20 devices, rolling in | **56 days** | **11.03** | **5.63** | **4.15** | **1.99** |
+| 20 devices, rolling in | 28 days | 34.00 | 11.55 | 6.11 | 2.64 |
+| 371 devices, rolling in | **56 days** | **1.20** | **0.89** | **1.00** | **1.02** |
+| 371 devices, rolling in | 28 days | 3.26 | 1.48 | 1.30 | 1.07 |
+| 371 devices, arriving late | **56 days** | **1.34** | **0.92** | **0.82** | **0.99** |
+| 371 devices, arriving late | 28 days | 2.09 | 2.71 | 2.48 | 1.05 |
+
+**The count is only trustworthy when the herd is large.** For a 371-device herd the fit recovers
+almost exactly what is there (ratio 0.82–1.02); for a 20-device herd it claims **11×** what is
+there when the herd occupies a small part of the window, and still **2×** when the herd is at
+full size. The mechanism is exactly the imbalance argument: a handful of herd-days in a mostly
+herd-free window are best explained by scaling the curve up, because that fits those days well
+at the cost of some error on the rest.
+
+**The gate on top of each fit:**
+
+| Scenario | Fit window | Precision | Recall | Accuracy | Always-"no" |
+|---|---|---|---|---|---|
+| 20 devices, rolling in | **56 days** | **100.0 %** | **56.1 %** | 73.2 % | 39.0 % |
+| 20 devices, rolling in | 28 days | 88.5 % | **80.8 %** | 81.9 % | 39.0 % |
+| 371 devices, rolling in | **56 days** | **94.9 %** | 100.0 % | 96.7 % | 39.0 % |
+| 371 devices, rolling in | 28 days | 87.9 % | 100.0 % | 91.6 % | 39.0 % |
+| 371 devices, arriving late | **56 days** | **96.9 %** | 100.0 % | 99.4 % | 82.5 % |
+| 371 devices, arriving late | 28 days | 54.9 % | 100.0 % | 85.6 % | 82.5 % |
+
+**Three findings:**
+
+1. **Shortening the fit window is not the fix.** It raises recall on a small herd (56.1 % → 80.8 %)
+   because the signal gets stronger, but it inflates the count further (11× → 34×) and it costs a
+   lot of precision where the herd is large (96.9 % → 54.9 % on the late-arrival scenario, whose
+   precision is the number that matters for a supplier deciding whether to trust the gate).
+2. **There is a hard floor of 28 days.** The fit refuses to run with fewer than 28 unique training
+   days, so a 14-day or 7-day window is not computable at all — the script reports those cells as
+   empty rather than as zero. Any remedy has to live inside the 28–56 day range.
+3. **So the recommendation stands: keep the 56-day window.** It is the precision-optimal choice
+   (96.9 % against 54.9 % on the late-arrival scenario) and the only one whose recovered count is
+   close to the truth for a herd of realistic size. **If recall on a small herd matters more than
+   precision, the right lever is the forgetting factor or the settings library (Step 19), not a
+   shorter window.** The count estimate itself should not be trusted for a herd below roughly
+   100 devices in a 1,238-home portfolio — it is inflated by an order of magnitude.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

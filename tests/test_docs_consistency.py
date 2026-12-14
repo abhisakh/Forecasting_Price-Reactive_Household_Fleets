@@ -433,6 +433,101 @@ def test_the_recent_era_detection_comes_from_the_artifact(findings):
             f"placebo ({p.max():.5f})")
 
 
+def test_the_precision_and_recall_come_from_the_artifact(findings):
+    """Step 19's precision/recall must be the artifact's, not a copy."""
+    out = ROOT / "outputs" / "study_11_precision_recall"
+    for name in ("metrics.csv", "dilution.csv", "recall_by_size.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_11_precision_recall.py")
+    m = pd.read_csv(out / "metrics.csv")
+    cut = m[m.positive_cut == 0.25]
+    flat = findings.replace(" ", "").replace("\u00a0", "")
+
+    # the NNLS detector must carry no information about the gate
+    nnls = cut[cut.detector.str.startswith("NNLS")]
+    assert len(nnls) > 0, "the artifact has no NNLS rows"
+    # exactly 0 at every threshold up to 0.030; only the extreme 0.040 gives
+    # it a sliver of signal
+    useful = nnls[nnls.threshold <= 0.030]
+    assert (useful.youden_j.abs() < 1e-9).all(), (
+        "the write-up says the NNLS detector's Youden J is exactly 0.000 at every "
+        "threshold up to 0.030; the artifact says otherwise")
+    assert float(nnls.youden_j.max()) < 0.10, (
+        f"the write-up says the NNLS's Youden J never exceeds 0.088; the artifact "
+        f"says {nnls.youden_j.max():.3f}")
+
+    # the joint VB must beat the always-no baseline on the late-arrival scenario
+    late_all = cut[(cut.scenario.str.startswith("371 devices, arriving late"))
+                   & (cut.detector == "joint VB, fleet library (8)")]
+    late = late_all[late_all.threshold == 0.015].iloc[0]
+    # accuracy must swing with the threshold: at a loose threshold the model
+    # is much WORSE than never firing, at the operating one much better
+    loose = late_all[late_all.threshold == 0.005].iloc[0]
+    assert loose.accuracy < loose.always_no_accuracy, (
+        f"at threshold 0.005 the artifact shows accuracy {loose.accuracy:.1%} against "
+        f"always-no {loose.always_no_accuracy:.1%}; the write-up says the model is "
+        f"WORSE than never firing there")
+    assert late.accuracy > late.always_no_accuracy, (
+        f"at threshold 0.015 the artifact shows accuracy {late.accuracy:.1%} against "
+        f"always-no {late.always_no_accuracy:.1%}; the write-up says the model is "
+        f"BETTER than never firing there")
+    assert late.precision > 0.9, (
+        f"the joint VB's precision on the late-arrival scenario is "
+        f"{late.precision:.1%}; the write-up quotes {96.9:.1f}%")
+    assert f"{late.precision:.1%}" in flat, (
+        f"the findings should quote the precision {late.precision:.1%}")
+
+    # the small herd must show the recall collapse
+    small = cut[(cut.scenario.str.startswith("20 devices"))
+                & (cut.detector == "joint VB, fleet library (8)")
+                & (cut.threshold == 0.015)].iloc[0]
+    assert small.recall < 0.70, (
+        f"the write-up says recall collapses to 56.1 % on a 20-device herd; the "
+        f"artifact says {small.recall:.1%}")
+    assert f"{small.recall:.1%}" in flat, (
+        f"the findings should quote the small-herd recall {small.recall:.1%}")
+
+    # the forgetting variant must be better on recall and worse on precision
+    forget = cut[(cut.scenario.str.startswith("20 devices"))
+                 & (cut.detector.str.startswith("joint VB + forgetting"))
+                 & (cut.threshold == 0.015)].iloc[0]
+    assert forget.recall > small.recall, "the forgetting variant should have better recall"
+    assert forget.precision < small.precision, (
+        "the forgetting variant should trade precision for recall")
+
+
+def test_the_fit_window_recommendation_comes_from_the_artifact(findings):
+    """Step 20: the 56-day window must be the precision-optimal one."""
+    out = ROOT / "outputs" / "study_12_fit_window"
+    for name in ("daily.csv", "gate_metrics.csv"):
+        assert (out / name).exists(), (
+            f"{out / name} is missing: run scripts/study_12_fit_window.py")
+    gm = pd.read_csv(out / "gate_metrics.csv")
+
+    late = gm[gm.scenario.str.startswith("371 devices, arriving late")]
+    w56 = late[late.fit_window_days == 56].iloc[0]
+    w28 = late[late.fit_window_days == 28].iloc[0]
+    assert w56.precision > w28.precision, (
+        f"the write-up says the 56-day window is precision-optimal "
+        f"({w56.precision:.1%} vs {w28.precision:.1%}); the artifact disagrees")
+    flat = findings.replace(" ", "").replace("\u00a0", "")
+    assert f"{w56.precision:.1%}" in flat, (
+        f"the findings should quote the 56-day precision {w56.precision:.1%}")
+
+    # and the recovered count must be close to the truth only for a large herd
+    d = pd.read_csv(out / "daily.csv")
+    big = d[(d.scenario.str.startswith("371 devices"))
+            & (d.fit_window_days == 56) & (d.window_share >= 0.6)].dilution.dropna()
+    small = d[(d.scenario.str.startswith("20 devices"))
+              & (d.fit_window_days == 56) & (d.window_share >= 0.6)].dilution.dropna()
+    assert 0.8 < float(big.median()) < 1.25, (
+        f"the write-up says a 371-device herd is recovered to within a few per cent; "
+        f"the artifact's median ratio is {big.median():.2f}")
+    assert float(small.median()) > 1.5, (
+        f"the write-up says a 20-device herd is over-claimed; the artifact's median "
+        f"ratio is {small.median():.2f}")
+
+
 def test_the_rebap_threshold_numbers_match_the_artifact(findings, readme):
     """Step 14's thresholds must be the artifact's, not a copy."""
     sweep = ROOT / "outputs" / "study_6_rebap_threshold" / "sweep.csv"

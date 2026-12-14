@@ -1,0 +1,13 @@
+scenario,fit_window_days,tp,fp,fn,tn,n,precision,recall,f1,accuracy,always_no_accuracy,base_rate
+"20 devices, rolling in over days 250-400",56,240,0,188,274,702,1.000000,0.560748,0.718563,0.732194,0.390313,0.609687
+"20 devices, rolling in over days 250-400",28,346,45,82,229,702,0.884910,0.808411,0.844933,0.819088,0.390313,0.609687
+"20 devices, rolling in over days 250-400",14,0,0,0,0,0,,,,,,
+"20 devices, rolling in over days 250-400",7,0,0,0,0,0,,,,,,
+"371 devices, rolling in over days 250-400",56,428,23,0,251,702,0.949002,1.000000,0.973834,0.967236,0.390313,0.609687
+"371 devices, rolling in over days 250-400",28,428,59,0,215,702,0.878850,1.000000,0.935519,0.915954,0.390313,0.609687
+"371 devices, rolling in over days 250-400",14,0,0,0,0,0,,,,,,
+"371 devices, rolling in over days 250-400",7,0,0,0,0,0,,,,,,
+"371 devices, arriving late on day 600",56,123,4,0,575,702,0.968504,1.000000,0.984000,0.994302,0.824786,0.175214
+"371 devices, arriving late on day 600",28,123,101,0,478,702,0.549107,1.000000,0.708934,0.856125,0.824786,0.175214
+"371 devices, arriving late on day 600",14,0,0,0,0,0,,,,,,
+"371 devices, arriving late on day 600",7,0,0,0,0,0,,,,,,
