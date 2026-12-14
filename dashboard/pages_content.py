@@ -27,6 +27,96 @@ def _line(fig, x, y, name, color, width=2, dash=None, row=None, col=None, opacit
     fig.add_trace(tr, row=row, col=col) if row else fig.add_trace(tr)
 
 
+# ------------------------------------------------------------------------------------------ real meters
+def weave_detector():
+    """Step 28: the north star measured on real meters - precision, recall, false alarms."""
+    header("The north star on real meters: precision, recall and the false-alarm rate",
+           "Everything before this was simulation or a negative result on real households. This page is the "
+           "project's core claim measured end to end: real GB smart meters, the real GB day-ahead price, a solar "
+           "term estimated from the meters themselves, and a fleet whose true size is known because it was injected. "
+           "Four arms on one real portfolio (254 meters): the meters alone, plus flat-rate batteries, plus "
+           "price-aware batteries, plus both and the EV chargers.",
+           ["Real meters", "Real price", "Known truth"])
+
+    arms = D.csv("study_20_weave_detector/injection_arms.csv")
+    gate = D.csv("study_20_weave_detector/gate_metrics.csv")
+    port = D.csv("study_20_weave_detector/portfolio_claims.csv")
+    if arms is None or gate is None or port is None:
+        return _missing("study_20_weave_detector/injection_arms.csv")
+
+    provenance(
+        measured=[
+            "The **meters**: the Weave smart-meter data, GB, LV-feeder level, half-hourly, Oct-Dec 2024 - 124,305 "
+            "feeders and 49,045 secondary substations. The sample here: a random set of substations, of which 65 "
+            "are residential (no single feeder carries more than 60 % of the load).",
+            "The **price**: the GB day-ahead price (EMBER), held on the 15-minute grid the model runs on.",
+            "The **solar term**: estimated from the meters themselves - each feeder's own midday depression. Safe "
+            "in this window because the cheapest hours of Oct-Dec 2024 are at night (66 % of them, 89 % in January) "
+            "while the sun is at midday, so the solar estimate cannot swallow the fleet.",
+            "The **device sizes**: the MCS register's median UK household battery, 6.9 kWh / 3.68 kW.",
+        ],
+        modelled=[
+            "The **fleet that was injected** - its size is known exactly, which is what makes precision and recall "
+            "computable at all.",
+            "The **library** of behaviour curves the model searches (price-steered and EV families) is simulated.",
+        ],
+        why="<b>Why this page matters.</b> It is the first place the project's central claim is measured rather "
+            "than argued: a price-aware fleet is found in real meters, on the right family, with the right size, "
+            "while a flat-rate fleet of the same size and the same technology is not claimed at all.")
+
+    def claim(prefix, fam):
+        return float(arms[arms.arm.str.startswith(prefix)][f"claim_{fam}"].iloc[0])
+
+    price_aware = claim("C", "cheapest_n")
+    flat = sum(claim("B", f) for f in ("cheapest_n", "threshold", "staggered", "batt_fleet",
+                                       "optimizer_fleet"))
+    ev = claim("D", "ev_cheapest_fleet")
+    strict = gate[gate["quantile"] == 1.0].iloc[0]
+
+    c = st.columns(4)
+    kpi(c[0], "Price-aware batteries", f"{price_aware:.1f} / 20", "found, on the price-aware family", BLUE)
+    kpi(c[1], "Flat-rate batteries", f"{flat:.1f} / 20", "the same size, the same technology: not claimed", GREY)
+    kpi(c[2], "EV chargers", f"{ev:.1f} / 10", "counted separately, on the EV family", ORANGE)
+    kpi(c[3], "False-alarm days", f"{int(strict.false_alarm_days)} / {int(strict.real_days)}",
+        "real portfolios, at the threshold they set", VIOLET)
+
+    fig = go.Figure()
+    classes = [("price-aware<br>batteries", 20, price_aware), ("flat-rate<br>batteries", 20, flat),
+                ("EV<br>chargers", 10, ev)]
+    for name, truth, found in classes:
+        fig.add_trace(go.Bar(x=[name], y=[truth], name="actually there", marker=dict(color=GREY),
+                             hovertemplate="%{x}: %{y:.1f}<extra>actually there</extra>"))
+        fig.add_trace(go.Bar(x=[name], y=[found], name="the model found", marker=dict(color=BLUE),
+                             hovertemplate="%{x}: %{y:.1f}<extra>the model found</extra>"))
+    fig.update_layout(barmode="group", height=380, legend=dict(orientation="h", y=1.12),
+                       margin=dict(l=0, r=0, t=30, b=0), yaxis=dict(title="devices"))
+    show(fig, arms[["arm", "claim_cheapest_n", "claim_ev_cheapest_fleet", "claim_total"]])
+
+    fig2 = go.Figure(go.Histogram(x=port.signal_max, nbinsx=30, marker=dict(color=INK)))
+    fig2.add_vline(x=float(strict.threshold), line=dict(color=ORANGE, width=2),
+                   annotation_text="the threshold the real portfolios set",
+                   annotation_position="top right", annotation_font_color=INK2)
+    fig2.add_vline(x=float(arms[arms.arm.str.startswith("D")].signal_max.iloc[0]),
+                   line=dict(color=BLUE, width=2, dash="dash"),
+                   annotation_text="the portfolio that has a fleet",
+                   annotation_position="top left", annotation_font_color=INK2)
+    fig2.update_layout(height=380, margin=dict(l=0, r=0, t=30, b=0),
+                       xaxis=dict(title="the model's daily signal (kW per home)"),
+                       yaxis=dict(title="real portfolios"))
+    show(fig2, port[["portfolio", "meters", "claim_total", "signal_max"]])
+
+    takeaway(f"<b>The result.</b> Of 20 injected price-aware batteries the model finds <b>{price_aware:.1f}</b> "
+             f"(recall {price_aware/20:.1%}) and puts them on the price-aware family; of 20 flat-rate batteries of "
+             f"the same size and technology it claims <b>{flat:.1f}</b>; of 10 EV chargers it finds <b>{ev:.1f}</b> on "
+             f"the EV family, counted separately. Taking the threshold from the {len(port)} real portfolios alone, "
+             f"the portfolio with a fleet fires on {int(strict.treatment_days_fired)} of "
+             f"{int(strict.treatment_days)} days and the real ones fire on <b>{int(strict.false_alarm_days)}</b> of "
+             f"{int(strict.real_days)} days - precision {strict.precision:.3f}, recall {strict.recall:.3f}, "
+             f"F1 {strict.f1:.3f}. <b>The limit.</b> The 2024 Weave data covers SSEN and NGED only, so no real UK "
+             f"battery is labelled in these portfolios and the flat-rate baseline here is simulated; the real "
+             f"flat-rate baseline stays the StoreNet's 20 measured batteries, which the model also does not claim.")
+
+
 # ------------------------------------------------------------------------------------------ north star
 def northstar():
     header("The north star: finding the hidden fleet from meter readings alone",

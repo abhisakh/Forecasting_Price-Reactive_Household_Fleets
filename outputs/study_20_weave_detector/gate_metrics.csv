@@ -1,0 +1,3 @@
+quantile,threshold,false_alarm_days,real_days,treatment_days_fired,treatment_days,precision,recall,f1
+0.99000,0.02580,42,6045,64,64,0.60377,1.00000,0.75294
+1.00000,0.03863,0,6045,64,64,1.00000,1.00000,1.00000

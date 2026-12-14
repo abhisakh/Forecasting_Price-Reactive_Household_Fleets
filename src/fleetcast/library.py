@@ -140,18 +140,27 @@ FLEET_FAMILIES = {"evcc_battery": "batt_fleet", "optimizer": "optimizer_fleet", 
 
 
 def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int = 60, seed: int = 999,
-                        ranges: dict | None = None) -> pd.DataFrame:
+                        ranges: dict | None = None, cap_kwh: float = 10.0,
+                        pmax_kw: float = 5.0) -> pd.DataFrame:
     """Library of representative FLEETS: per family the average device (kW) of a small simulated
     fleet with assumed setting ranges, plus the original three curves. A fleet average is smooth
     like a real herd; one device with fixed settings is spiky.
     ranges=None uses the library's own guesses (LIBRARY_RANGES); passing foreign.HERD_RANGES gives
-    the method's ceiling (right families AND right settings, still fitted from meters)."""
+    the method's ceiling (right families AND right settings, still fitted from meters).
+
+    cap_kwh and pmax_kw are the device's energy and power. They set the price-steered curves
+    and, unless `ranges` says otherwise, the fleet families too - so a market with a different
+    battery fleet is modelled with its own devices (the MCS register: the real UK household
+    battery is 6.9 kWh and 3.68 kW at the median, against the German 10 kWh / 5 kW)."""
     from .foreign import ForeignConfig, simulate_foreign
     house_kw = pd.Series(house_shape(price.index) * 4500 / 8766, index=price.index)  # public profile
-    cols = virtual_battery_responses(price, pv_fc_mw, None)[FAMILIES["original"]].copy()
+    used = dict(LIBRARY_RANGES if ranges is None else ranges)
+    used["cap"] = (cap_kwh * 0.9, cap_kwh * 1.1)
+    used["pmax"] = (pmax_kw * 0.9, pmax_kw * 1.1)
+    cols = virtual_battery_responses(price, pv_fc_mw, None, cap_kwh, pmax_kw)[FAMILIES["original"]].copy()
     for fam, name in FLEET_FAMILIES.items():
         cfg = ForeignConfig(n_devices=n_per_family, shares={fam: 1.0}, seed=seed,
-                            ranges=dict(LIBRARY_RANGES if ranges is None else ranges))
+                            ranges=dict(used))
         cols[name] = simulate_foreign(price, house_kw, cfg, causal=True)[fam].to_numpy() * 1000 / n_per_family
     return cols
 

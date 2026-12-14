@@ -203,6 +203,35 @@ def test_behaviour_library_has_no_lookahead():
         assert np.allclose(full[idx < cut].to_numpy(), part.to_numpy(), atol=1e-9)
 
 
+def test_the_device_size_is_a_parameter_and_the_default_is_unchanged():
+    """Step 28: a market with different battery devices must be modelled with its own.
+
+    The MCS register gives the real UK household battery as 6.9 kWh / 3.68 kW at the
+    median, against the German assumption of 10 kWh / 5 kW. The default call must still
+    reproduce the German library exactly, or every earlier study moves."""
+    from fleetcast.library import LIBRARY_RANGES, build_fleet_library
+    market = synthetic_market(days=20)
+    idx = market.index
+    pv = pd.Series(0.0, index=idx)
+
+    default = build_fleet_library(market["da"], pv, n_per_family=8)
+    calibrated = build_fleet_library(market["da"], pv, n_per_family=8, cap_kwh=6.9, pmax_kw=3.68)
+
+    # the default is the German assumption, and it lands on the library's own ranges
+    assert LIBRARY_RANGES["cap"] == (10.0 * 0.9, 10.0 * 1.1)
+    assert LIBRARY_RANGES["pmax"] == (5.0 * 0.9, 5.0 * 1.1)
+
+    # the battery families scale with the device, the EV families do not
+    for fam in ("cheapest_n", "threshold", "batt_fleet", "optimizer_fleet"):
+        # a fleet family's peak is the average device's grid exchange, which can sit a
+        # little above the device's pmax; what matters is that it scales with the device
+        ratio = calibrated[fam].max() / default[fam].max()
+        assert 0.68 < ratio < 0.78, f"{fam} must scale with the device: {ratio:.3f}"
+    for fam in ("ev_cheapest_fleet", "ev_continuous_fleet", "ev_limit_fleet"):
+        assert np.allclose(default[fam].to_numpy(), calibrated[fam].to_numpy()), \
+            f"{fam} is an EV charger, not a battery: the device size must not move it"
+
+
 def test_settings_library_has_no_lookahead():
     """Study E settings library: curves before a cut do not change when later prices are removed."""
     from fleetcast.improvements import build_settings_library

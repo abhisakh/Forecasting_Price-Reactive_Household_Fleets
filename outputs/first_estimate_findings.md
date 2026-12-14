@@ -1251,7 +1251,7 @@ over every candidate start date picks **2026-06-01 with a correlation of 0.9934*
 
 | statistic | median | 99 % | 99.9 % | max |
 |---|---|---|---|---|
-| share of the day's import in the day's 6 cheapest hours (chance 0.250) | 0.239 | 0.321 | 0.404 | 0.559 |
+| share of the day's import in the day's 6 cheapest hours (chance 0.250) | 0.240 | 0.321 | 0.404 | 0.559 |
 | price discount against the day's mean price | −1.7 % | +2.9 % | +8.4 % | +18.0 % |
 
 Most feeders land at chance ✓ and earn no discount (they use power at the evening peak) ✓.
@@ -1355,6 +1355,80 @@ Economics' long-term view, where batteries displace gas plants and the price eff
 reBAP. That assumption must now be stated as a limitation rather than left implicit — and it is a
 *stronger* statement of our scope than the one we had: a household fleet of 371 devices cannot move
 the day-ahead auction at all.
+
+## Step 28 – the north star on REAL meters: precision, recall and the false-alarm rate
+
+(`study_20_weave_detector.py`, `study_20_weave_portfolios.py`, `study_20_weave_figures.py`; Mac run 14 Dec 2026)
+
+Step 26 asked whether the model finds real batteries and answered **no** on the StoreNet's 20
+tariff-driven batteries. Step 27 asked how many homes the method needs and answered 1,238. This step
+asks the question the project is actually about, on real meters, in a real market, with a known truth:
+**can the model find price-aware charging, and how accurately?**
+
+### The setup
+
+| piece | what it is |
+|---|---|
+| meters | the Weave smart-meter data (GB), 2024-10-01 to 2024-12-31: 124,305 LV feeders, 49,045 secondary substations with 80+ days of data |
+| the portfolio | one secondary substation (its LV feeders together) — the same unit as the German study's 26 feeders. A random sample of 81 substations, **65 of them residential** (no single feeder may carry more than 60 % of the load) |
+| the price | the GB day-ahead price (EMBER), held on the 15-minute grid |
+| the solar term | **estimated from the meters** — each feeder's own midday depression, the portfolio's term is their sum. Safe here because the Oct–Dec 2024 market's cheapest hours are at night (66 % of them; 89 % in January) while the sun is at midday, so the solar estimate cannot swallow the fleet. (In the summer-2026 window the cheap hours are in the afternoon — 11 % at night — and that would need an exogenous forecast instead) |
+| the devices | the MCS register's median UK household battery: **6.9 kWh / 3.68 kW**. With the German assumption (10 kWh / 5 kW) a fitted count overstates the truth by about a third |
+
+The four arms, all on the same real portfolio (254 meters):
+
+- **A** the real meters alone — whatever the model claims here is a **false alarm**;
+- **B** + 20 **flat-rate** batteries (they charge in the same fixed night window every night, because that is what a flat/night tariff says) — the batteries the model must **not** claim;
+- **C** + 20 **price-aware** batteries (they charge in the day's cheapest hours, so their charging moves with the price) — the target, with the truth known exactly;
+- **D** + both fleets and 10 EVs (9.35 kW) — the two classes counted separately.
+
+### The result: the model finds the price-aware batteries and misses the flat-rate ones
+
+| class | really there | the model found | on which family |
+|---|---|---|---|
+| **price-aware batteries** | 20 | **19.5** | the price-aware family (`cheapest_n`) |
+| **flat-rate batteries** | 20 | **0.2** | no battery family at all (the price-aware family: exactly 0) |
+| **EV chargers** | 10 | **10.6** | the EV family (`ev_cheapest_fleet`) |
+
+So **recall on the price-aware batteries is 97.5 %**, the flat-rate baseline is **not claimed**
+(0.2 devices out of 20 injected; the price-aware family exactly 0), and the vehicle class is
+separated cleanly — the same "count them separately" answer the north star
+asked for. The figure is `outputs/study_20_weave_detector/weave_detector.png`.
+
+### The false-alarm rate, and the gate
+
+Over the **65 real residential portfolios** the model's claimed fleet is small: the median portfolio
+claims **0.3 devices** and the largest claims **2.3** — the counts are not zero, and one
+non-residential substation (a single feeder carrying 99 % of its load) produced 2,709 phantom
+devices, which is why the residentiality filter exists.
+
+The **gate** is the supplier's real decision, and it separates cleanly. Taking the threshold from
+the real portfolios alone (the largest daily signal any of them produced: 0.0386 kW per home):
+
+| | days | fired | false alarms |
+|---|---|---|---|
+| the portfolio with the fleet (arm D) | 64 | **64** | – |
+| the 65 real portfolios | 6,045 | 0 | **0** |
+
+**precision 1.000, recall 1.000, F1 1.000** at that operating point. One notch looser (the 99th
+percentile of the real portfolios, 0.0258) it becomes precision 0.604, recall 1.000, F1 0.753 — so
+the operating point is a choice, and it is stated rather than tuned away.
+
+### What this does and does not establish
+
+- **It does establish** that the method's core claim holds on real meters in a real market: a
+  price-aware fleet shows up in the meters, on the right family, with the right size, and a
+  flat-rate fleet does not. The solar term can be estimated from the meters, and the false-alarm
+  rate can be quoted per portfolio.
+- **It does not establish** a claim about *real* UK household batteries, because the 2024 Weave
+  data covers **SSEN and NGED only** (Scotland and Northern England) — the battery-rich south is
+  absent, and the MCS register's anonymised MPANs use a different scheme from the Weave's feeder
+  IDs (measured: the intersection is empty), so no real battery can be labelled in these
+  portfolios. The flat-rate baseline here is therefore **simulated**; the real flat-rate baseline
+  stays the StoreNet's 20 measured batteries of Step 26, which the model correctly did not claim.
+- **The portfolios are small** (median ~40 meters), so the counts are noisier than at the German
+  portfolio size — Step 27's ladder applies: at 20 homes the normal forecast's residual is 38 % of
+  the load, and that residual is what a false alarm is made of.
 
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.

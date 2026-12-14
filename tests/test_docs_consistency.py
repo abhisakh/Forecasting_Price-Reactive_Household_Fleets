@@ -747,6 +747,46 @@ def test_the_storenet_claims_match_the_artifact(findings, readme):
         assert claims[fam].max() == 0.0, f"{fam} must not be claimed on the StoreNet data"
 
 
+def test_the_weave_detector_claims_match_the_artifact(findings, readme):
+    """Step 28: the north star on real meters - precision, recall, the false-alarm rate."""
+    arms = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "injection_arms.csv")
+    gate = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "gate_metrics.csv")
+    port = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "portfolio_claims.csv")
+
+    def claim(arm_prefix, family):
+        return float(arms[arms.arm.str.startswith(arm_prefix)][f"claim_{family}"].iloc[0])
+
+    # 20 price-aware batteries injected -> the price-aware family must carry them
+    price_aware = claim("C", "cheapest_n")
+    assert 15.0 <= price_aware <= 25.0, f"the price-aware fleet must be recovered: {price_aware}"
+
+    # 20 flat-rate batteries injected -> no battery family may claim them at scale
+    flat = sum(claim("B", fam) for fam in
+               ("cheapest_n", "threshold", "staggered", "batt_fleet", "optimizer_fleet"))
+    assert flat < 1.0, f"the flat-rate baseline must not be claimed: {flat} devices"
+
+    # the EV class is counted separately: 10 EVs -> the EV family carries them
+    ev = claim("D", "ev_cheapest_fleet")
+    assert 7.0 <= ev <= 13.0, f"the EV fleet must be recovered: {ev}"
+
+    # the gate: at the threshold taken from the real portfolios alone there are no
+    # false-alarm days, and every day of the portfolio with a fleet fires
+    strict = gate[gate["quantile"] == 1.0].iloc[0]
+    assert strict.false_alarm_days == 0, "the real portfolios must not fire at the threshold"
+    assert strict.treatment_days_fired == strict.treatment_days, "the fleet's days must all fire"
+    assert strict.precision == 1.0 and strict.recall == 1.0 and strict.f1 == 1.0
+
+    for text, name in ((findings, "findings"), (readme, "README")):
+        flat = text.replace("**", "").replace("\u2212", "-")
+        assert f"{price_aware:.1f}" in flat, f"the {name} must quote the price-aware claim {price_aware:.1f}"
+        assert f"{ev:.1f}" in flat, f"the {name} must quote the EV claim {ev:.1f}"
+        for v in ("97.5", "1.000", "6,045"):
+            assert v in flat, f"the {name} must quote {v}"
+
+    # the counts on the real portfolios stay small
+    assert port.claim_total.max() < 5.0, "a real portfolio must not claim a fleet"
+
+
 def test_the_portfolio_size_ladder_matches_the_artifact(findings, readme):
     """Step 27: the normal forecast's fit by portfolio size."""
     lad = pd.read_csv(ROOT / "outputs" / "study_17_portfolio_size" / "ladder.csv")
@@ -788,7 +828,7 @@ def test_the_weave_price_aware_numbers_match_the_artifact(findings, readme):
     def _flat(text: str) -> str:
         return text.replace("**", "").replace("\u2212", "-")
 
-    for v in ("90,075", "0.239", "0.559", "-1.7", "18.0", "0.9934", "16,648",
+    for v in ("90,075", "0.240", "0.559", "-1.7", "18.0", "0.9934", "16,648",
               "4,829", "6.9 kWh", "3.68 kW", "8.26", "140 standalone"):
         assert v in _flat(findings), f"the findings must quote {v}"
     for v in ("90,075", "40\u201356", "18 %", "8.3 kW"):

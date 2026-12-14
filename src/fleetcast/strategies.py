@@ -157,8 +157,13 @@ def simulate_mix(prices: pd.Series, pv_mw: pd.Series, load_mw: pd.Series, cfg: M
     return df
 
 
-def virtual_battery_responses(prices: pd.Series, pv_mw: pd.Series, load_mw: pd.Series) -> pd.DataFrame:
+def virtual_battery_responses(prices: pd.Series, pv_mw: pd.Series, load_mw: pd.Series,
+                              cap_kwh: float = 10.0, pmax_kw: float = 5.0) -> pd.DataFrame:
     """One representative battery per strategy (10 kWh, 5 kW, 9 kWp, 4,500 kWh/yr), in kW.
+
+    cap_kwh and pmax_kw are the device's energy and power: the defaults are the German
+    assumption, and a market with a different battery fleet must pass its own (the MCS
+    register gives the real UK household battery as 6.9 kWh and 3.68 kW at the median).
 
     These are the building blocks of the virtual-fleet-battery model: the fleet total is
     modelled as a weighted sum of them. Only public inputs are used (prices, PV, load shape).
@@ -166,7 +171,7 @@ def virtual_battery_responses(prices: pd.Series, pv_mw: pd.Series, load_mw: pd.S
     cfg = MixConfig(slack_qh=(1, 1), threshold_eur=(25.0, 25.0))
     rng = np.random.default_rng(0)
     pv_per_kwp, load_shape = home_profiles(prices.index, pv_mw, load_mw)
-    cap, pmax = np.array([10.0]), np.array([5.0])
+    cap, pmax = np.array([float(cap_kwh)]), np.array([float(pmax_kw)])
     pv_kw = pv_per_kwp[:, None] * 9.0
     house_kw = load_shape[:, None] * (4500.0 / 8766.0)
     cols = {}
