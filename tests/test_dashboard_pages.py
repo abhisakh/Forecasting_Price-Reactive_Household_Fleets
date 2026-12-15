@@ -33,6 +33,7 @@ PAGES = [
     ("northstar", "North star: finding the hidden fleet"),
     ("overview", "Overview"),
     ("market", "Market context"),
+    ("five_panels", "The five panels: end to end"),
     ("synthetic", "A & B: synthetic homes"),
     ("storenet", "Real batteries (StoreNet)"),
     ("weave_detector", "Real meters: precision & recall"),
@@ -81,7 +82,7 @@ def test_the_page_renders(func, title):
 # class the provenance panel exists to prevent, so its absence is a failure.
 PAGES_NEEDING_PROVENANCE = [
     "overview", "market", "synthetic", "storenet", "realcheck", "study_c", "study_d",
-    "study_e", "study_f",
+    "study_e", "study_f", "five_panels",
 ]
 
 

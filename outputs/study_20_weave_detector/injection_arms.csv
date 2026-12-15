@@ -1,5 +1,5 @@
-arm,claim_cheapest_n,claim_threshold,claim_staggered,claim_batt_fleet,claim_optimizer_fleet,claim_ev_cheapest_fleet,claim_ev_continuous_fleet,claim_ev_limit_fleet,claim_total,signal_median,signal_max,days_signal_above_0
-A: real meters only (placebo),0.00000,0.00000,0.00000,0.00000,0.11719,0.76602,2.58792,1.09029,4.56143,0.00997,0.01365,0.68817
-B: + flat-rate batteries (the baseline),0.00000,0.00000,0.00000,0.00000,0.26586,0.78709,5.37743,1.15228,7.58266,0.01461,0.01821,0.68817
-C: + price-aware batteries (the target),19.01070,0.00000,0.00000,0.00000,0.70011,1.09463,2.23646,1.12439,24.16628,0.05197,0.05397,0.68817
-D: + both battery fleets and EVs,19.04279,0.00000,0.00000,0.00000,0.81804,11.11212,5.05557,1.18479,37.21330,0.07643,0.08073,0.68817
+arm,claim_cheapest_n,claim_threshold,claim_staggered,claim_batt_fleet,claim_optimizer_fleet,claim_ev_cheapest_fleet,claim_ev_continuous_fleet,claim_ev_limit_fleet,injected_price_aware,injected_flat_rate,injected_evs,claim_total,signal_median,signal_max,days_signal_above_0
+A: real meters only (placebo),0.00000,0.00000,0.00000,0.00000,0.11719,0.76602,2.58792,1.09029,0,0,0,4.56143,0.00997,0.01365,0.68817
+B: + flat-rate batteries (the baseline),0.00000,0.00000,0.00000,0.00000,0.26586,0.78709,5.37743,1.15228,0,20,0,7.58266,0.01461,0.01821,0.68817
+C: + price-aware batteries (the target),19.01070,0.00000,0.00000,0.00000,0.70011,1.09463,2.23646,1.12439,20,0,0,24.16628,0.05197,0.05397,0.68817
+D: + both battery fleets and EVs,19.04279,0.00000,0.00000,0.00000,0.81804,11.11212,5.05557,1.18479,20,20,10,37.21330,0.07643,0.08073,0.68817

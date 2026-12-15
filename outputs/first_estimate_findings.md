@@ -1600,6 +1600,55 @@ single household battery on a dynamic tariff would be invisible in this data wha
 behaviour — so this test bounds what is *detectable* here, not what exists.
 
 
+## Step 31 - the balancing group at fleet scale: what an unplanned herd costs at the real reBAP
+(`study_31_balancing_group.py`)
+
+Steps 28-30 established that the detector works on real meters. They did not answer the
+supplier's question: **if a fleet follows the price and my forecast does not know it, what
+does that cost me?** This step prices it, at the real German reBAP.
+
+**The setup.** The group is the repo's German portfolio - the 26 FeederBW feeders, 1,238
+homes - whose real load is shifted onto the 2025-26 calendar, so it meets the real 15-minute
+day-ahead prices and the real reBAP (38,020 quarter-hours, 396 days). A herd of **300 or 400
+price-aware devices** is added to it (peak **1.28 MW** and **1.72 MW**). Three forecasts of the
+same group:
+
+| arm | what it knows | imbalance MWh/yr | exposure EUR/yr |
+|---|---|---|---|
+| baseline (no prices) | its own meters, no price knowledge | 2,094 | 105,164 |
+| fleet-aware (our model) | the herd scheduled into the Fahrplanmeldung | 837 | 41,506 |
+| oracle (herd known) | the herd's true reaction, added exactly | 498 | 24,181 |
+
+(The rows are the 400-device case; the 300-device case is in the artefact.)
+
+**The fleet's own part.** The portfolio's total error is mostly the household base load, so
+the study separates the fleet's contribution from it. The fleet alone opens a schedule gap of
+**1,964 MWh** a year and **99,212 EUR** of reBAP exposure, of which **22.8 %** falls in the
+day's four cheapest hours - the window the herd charges in. (The German cheap window is a
+*night* window: solar makes midday expensive, so the 4 cheapest hours of the day-ahead price
+sit at night and around midday edges.)
+
+**What scheduling the fleet is worth.** Putting the herd into the Fahrplanmeldung removes
+**1,257 MWh** and **63,658 EUR** of the portfolio's exposure a year; knowing the herd exactly
+removes 1,596 MWh and 80,983 EUR. The per-device figure is **6.66 MWh per device per year**
+of imbalance avoided - the same quantity Step 18 measured at the market level.
+
+**The pricing assumption, stated.** The exposure is priced with the merit-order curve fitted
+on this very market: **0.1166 EUR/MWh per MW** on the short side, **0.1309** on the long side,
+with the NRV-Saldo observed between **-2,664 and +2,544 MW**. That curve is now a committed
+artefact (`outputs/study_31_balancing_group/spread_curve.csv`), not a number in a log file.
+
+**Read the euros as exposure.** A price-following herd the supplier does not plan for leaves
+the portfolio off in the direction that currently helps the grid, so at today's reBAP a
+*better* forecast earns less - the oracle included. The signed cost of the 400-device baseline
+is **-5,505 EUR/yr**, i.e. a gain, while the exposure is 105,164 EUR. The exposure is the
+money at stake whatever the sign; the signed number is luck.
+
+**What this does not settle.** The herd's size and behaviour are modelled; the load, the
+prices and the imbalance are measured. And the balancing group here is the supplier's own
+portfolio, not a network: what a *national* herd does to the price is Step 25's question, and
+its answer is that the feedback starts to matter at about 25,000 unplanned devices.
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

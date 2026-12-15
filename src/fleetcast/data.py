@@ -138,6 +138,33 @@ def align_market(da: pd.Series, rebap: pd.Series) -> pd.DataFrame:
     return df.dropna()
 
 
+def daily_cheapest_hours(prices: pd.Series, n_hours: int = 4, tz: str = TZ) -> dict:
+    """The day's n cheapest hours, by local clock hour.
+
+    The window a price-following fleet charges in: the day's cheapest hours of the
+    day-ahead price. Returns {local day: frozenset(hours)} for every day with at
+    least n_hours priced hours.
+
+    The price may be on any grid: it is averaged to the hour first, so a 15-minute
+    and an hourly market give the same answer.
+    """
+    loc = prices.index.tz_convert(tz).tz_localize(None)
+    hourly = pd.Series(prices.to_numpy(), index=loc).groupby(loc.floor("h")).mean()
+    return {day: frozenset(v.nsmallest(n_hours).index.hour)
+            for day, v in hourly.groupby(hourly.index.normalize()) if len(v) >= n_hours}
+
+
+def cheap_window_mask(index: pd.DatetimeIndex, cheap: dict, tz: str = TZ) -> np.ndarray:
+    """True for the quarter-hours that fall inside their own day's cheap window."""
+    loc = index.tz_convert(tz).tz_localize(None)
+    days = loc.normalize()
+    hours = loc.hour.to_numpy()
+    out = np.zeros(len(index), dtype=bool)
+    for day, hs in cheap.items():
+        out |= np.asarray(days == day) & np.isin(hours, list(hs))
+    return out
+
+
 def synthetic_market(start: str = "2025-10-01", days: int = 120, seed: int = 0) -> pd.DataFrame:
     """Made-up prices with a German-like daily shape, ONLY for testing the code.
 

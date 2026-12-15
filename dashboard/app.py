@@ -35,6 +35,8 @@ PAGE_GROUPS = {
                 default=True),
         st.Page(pc.overview, title="Overview", icon=":material/space_dashboard:", url_path="overview"),
         st.Page(pc.market, title="Market context", icon=":material/bolt:", url_path="market"),
+        st.Page(pc.five_panels, title="The five panels: end to end", icon=":material/dashboard:",
+                url_path="five-panels"),
     ],
     "Studies": [
         st.Page(pc.synthetic, title="A & B: synthetic homes", icon=":material/science:", url_path="studies-a-b"),

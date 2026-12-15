@@ -214,6 +214,15 @@ def main() -> None:
         "C: + price-aware batteries (the target)": y + price_aware,
         "D: + both battery fleets and EVs": y + price_aware + flat_rate + evs,
     }
+    # what was injected into each arm, so the artefact carries the truth it is
+    # scored against: a reader (the dashboard included) must not have to know that
+    # the study injected 20 and 10 devices.
+    injected = {
+        "A: real meters only (placebo)": (0, 0, 0),
+        "B: + flat-rate batteries (the baseline)": (0, N_FLAT_RATE_BATTERIES, 0),
+        "C: + price-aware batteries (the target)": (N_PRICE_AWARE_BATTERIES, 0, 0),
+        "D: + both battery fleets and EVs": (N_PRICE_AWARE_BATTERIES, N_FLAT_RATE_BATTERIES, N_EVS),
+    }
     print(f"\n=== the injection test on {inj.secondary_substation_unique_id} "
           f"({int(inj.meters)} meters) ===")
     print(f"  injected: {N_PRICE_AWARE_BATTERIES} price-aware batteries at {BATTERY_KW} kW, "
@@ -224,7 +233,11 @@ def main() -> None:
         arm_sigs[label] = sig
         v = W.iloc[rs.WARMUP_DAYS:]
         med = {c: float(v[c].median()) for c in lib.columns}
+        n_price, n_flat, n_ev = injected[label]
         res_rows.append({"arm": label, **{f"claim_{c}": med[c] for c in lib.columns},
+                          "injected_price_aware": n_price,
+                          "injected_flat_rate": n_flat,
+                          "injected_evs": n_ev,
                           "claim_total": float(sum(med.values())),
                           "signal_median": float(np.nanmedian(sig)),
                           "signal_max": float(np.nanmax(sig)),

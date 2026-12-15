@@ -28,6 +28,7 @@ PAGES = [
     ("northstar", "North star: finding the hidden fleet"),
     ("overview", "Overview"),
     ("market", "Market context"),
+    ("five_panels", "The five panels: end to end"),
     ("synthetic", "A & B: synthetic homes"),
     ("storenet", "Real batteries (StoreNet)"),
     ("weave_detector", "Real meters: precision & recall"),

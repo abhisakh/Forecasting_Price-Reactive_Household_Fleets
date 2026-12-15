@@ -27,6 +27,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from fleetcast.data import daily_cheapest_hours  # noqa: E402
+
 OUT = ROOT / "outputs" / "study_30_population_timing"
 WEAVE = ROOT / "data" / "external" / "weave"
 PRICE = ROOT / "data" / "external" / "ember" / "United Kingdom.csv"
@@ -38,10 +40,7 @@ SEED = 20261215
 def market_days(px: pd.Series) -> tuple[dict, dict]:
     """The day's 4 cheapest hours, and their centroid."""
     w0 = px[(px.index >= "2024-10-01") & (px.index < "2025-01-01")]
-    loc = w0.index.tz_convert("Europe/London").tz_localize(None)
-    hourly = pd.Series(w0.to_numpy(), index=loc).groupby(loc.floor("h")).mean()
-    cheap = {day: frozenset(v.nsmallest(4).index.hour)
-             for day, v in hourly.groupby(hourly.index.normalize()) if len(v) >= 4}
+    cheap = daily_cheapest_hours(w0, n_hours=4, tz="Europe/London")
     return cheap, {day: float(np.mean(list(h))) for day, h in cheap.items()}
 
 

@@ -1,0 +1,9 @@
+devices,arm,quarters_scored,mae_kw_per_home,imbalance_mwh_per_year,signed_cost_eur_per_year,exposure_eur_per_year,cheap_window_share_of_exposure,cheap_window_share_of_abs_err,herd_peak_mw,herd_mean_abs_mw,avoided_imbalance_mwh_per_year_vs_baseline,avoided_signed_cost_eur_per_year_vs_baseline,avoided_exposure_eur_per_year_vs_baseline,avoided_imbalance_mwh_per_year_vs_baseline_oracle,avoided_signed_cost_eur_per_year_vs_baseline_oracle,avoided_exposure_eur_per_year_vs_baseline_oracle
+300,baseline (no prices),32256,0.148945,1616.394090,-4071.805636,81402.059305,0.231915,0.258483,,,,,,,,
+300,fleet-aware (our model),32256,0.064539,700.395032,-728.898826,34694.735675,0.226581,0.258212,,,915.999058,-3342.906811,46707.323630,,,
+300,oracle (herd known),32256,0.045898,498.096501,458.808819,24180.924066,0.238982,0.277175,,,,,,1118.297589,-4530.614455,57221.135240
+300,herd deviation (unforecast fleet),32256,0.134619,1460.932267,-4530.614455,74171.738847,0.230328,0.261447,1.281687,0.233323,,,,,,
+400,baseline (no prices),32256,0.193000,2094.490573,-5505.196464,105164.305140,0.229419,0.257034,,,,,,,,
+400,fleet-aware (our model),32256,0.077164,837.408629,-1004.846762,41506.068040,0.214438,0.247996,,,1257.081944,-4500.349702,63658.237100,,,
+400,oracle (herd known),32256,0.045898,498.096501,458.808819,24180.924066,0.238982,0.277175,,,,,,1596.394072,-5964.005283,80983.381074
+400,herd deviation (unforecast fleet),32256,0.180974,1963.983869,-5964.005283,99211.557866,0.227740,0.259230,1.722125,0.315641,,,,,,

@@ -1006,3 +1006,76 @@ def test_the_learned_herd_share_is_still_what_the_doc_says(findings):
         assert 80 <= share <= 86, (
             f"{stage}: the learned herd is {share:.1f} % of the truth, the doc "
             f"says 83 %")
+
+
+def test_the_balancing_group_claims_match_the_artifact(findings):
+    """Step 31: what an unplanned herd costs a balancing group at the real reBAP.
+
+    The write-up quotes a table and a set of prose figures. Every one of them is
+    checked against the study's own artefact, so a re-run that moves a number
+    makes the documentation check fail rather than leave the doc quietly wrong.
+    """
+    # the document writes "22.8 %" and the artefact holds 0.228: compare with the
+    # spaces stripped, or the two conventions fail each other on a correct document
+    flat = findings.replace(" ", "")
+    out = ROOT / "outputs" / "study_31_balancing_group"
+    s = pd.read_csv(out / "summary.csv")
+    crv = pd.read_csv(out / "spread_curve.csv").iloc[0]
+    n = int(s["devices"].max())
+
+    def row(arm, devices=n):
+        return s[(s.devices == devices) & (s.arm == arm)].iloc[0]
+
+    base = row("baseline (no prices)")
+    ours = row("fleet-aware (our model)")
+    oracle = row("oracle (herd known)")
+    herd = row("herd deviation (unforecast fleet)")
+
+    # the write-up's table: the three forecast arms of the 400-device case
+    assert "2,094" in flat and f"{base.imbalance_mwh_per_year:,.0f}" == "2,094", (
+        f"the baseline's imbalance is {base.imbalance_mwh_per_year:,.0f} MWh")
+    assert f"{float(base.imbalance_mwh_per_year):,.0f}" in flat
+    assert f"{float(base.exposure_eur_per_year):,.0f}" in flat
+    assert f"{float(ours.imbalance_mwh_per_year):,.0f}" in flat
+    assert f"{float(ours.exposure_eur_per_year):,.0f}" in flat
+    assert f"{float(oracle.imbalance_mwh_per_year):,.0f}" in flat
+    assert f"{float(oracle.exposure_eur_per_year):,.0f}" in flat
+
+    # the fleet's own part, and what scheduling it saves
+    assert f"{float(herd.imbalance_mwh_per_year):,.0f}" in flat
+    assert f"{float(herd.exposure_eur_per_year):,.0f}" in flat
+    assert f"{float(herd.cheap_window_share_of_exposure):.1%}" in flat
+    assert f"{float(ours.avoided_imbalance_mwh_per_year_vs_baseline):,.0f}" in flat
+    assert f"{float(ours.avoided_exposure_eur_per_year_vs_baseline):,.0f}" in flat
+    assert f"{float(oracle.avoided_imbalance_mwh_per_year_vs_baseline_oracle):,.0f}" in flat
+
+    # the fleet's size: the 300- and 400-device cases
+    for devices in (300, 400):
+        h = row("herd deviation (unforecast fleet)", devices)
+        assert f"{float(h.herd_peak_mw):.2f}MW" in flat, (
+            f"the {devices}-device fleet peaks at {float(h.herd_peak_mw):.2f} MW")
+
+    # the pricing assumption, stated on the page and in the write-up
+    assert f"{float(crv.slope_short_side_eur_mwh_per_mw):.4f}" in flat
+    assert f"{float(crv.slope_long_side_eur_mwh_per_mw):.4f}" in flat
+    assert f"{float(crv.observed_nrv_min_mw):,.0f}" in flat
+    assert f"{float(crv.observed_nrv_max_mw):,.0f}" in flat
+    assert int(crv.days) == 396, (
+        f"the market window is {int(crv.days)} days; the write-up says 396")
+    assert int(crv.quarter_hours) == 38020, (
+        f"the market window is {int(crv.quarter_hours)} quarter-hours")
+
+    # the signed cost must be negative (the herd helps the grid at today's reBAP),
+    # which is why the write-up says to read the euros as exposure
+    assert float(base.signed_cost_eur_per_year) < 0, (
+        "the baseline's signed cost is positive; the write-up's claim that a "
+        "better forecast can earn less would be wrong")
+    assert f"{abs(float(base.signed_cost_eur_per_year)):,.0f}" in flat
+
+
+def test_the_balancing_group_study_is_documented_in_the_studies_table():
+    """The studies table must carry the new step, or a reader cannot run it."""
+    studies = (ROOT / "docs" / "STUDIES.md").read_text(encoding="utf-8")
+    assert "study_31_balancing_group.py" in studies, (
+        "the studies table must name the new script")
+    assert "outputs/study_31_balancing_group/" in studies

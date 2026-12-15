@@ -80,8 +80,10 @@ detected (gating).
 
 ## Dashboard
 An interactive Streamlit dashboard presents every study. It opens on the **north star** (finding
-the hidden fleet from meter readings alone), then the overview, market context, Studies A–F,
-plausibility, methods and limitations. It only reads the study outputs; it fits no model.
+the hidden fleet from meter readings alone), then the overview, market context, the **five
+panels** (the end-to-end case: detect → recover → price the reBAP exposure → scale the deviation
+and the market feedback → the value of scheduling the fleet), Studies A–F, plausibility, methods
+and limitations. It only reads the study outputs; it fits no model.
 ```bash
 pip install -r requirements.txt -r requirements-dashboard.txt
 python scripts/build_dashboard_data.py   # once, ~10-15 min: 15-minute series for the week charts
@@ -105,8 +107,9 @@ composite line is "Load + modelled herd", never "measured".
 
 The dashboard is checked like the rest of the repo: `tests/test_dashboard_consistency.py` pins
 every number it prints (KPI tiles and takeaways) to the artifact behind it, and
-`tests/test_dashboard_pages.py` renders all eleven pages and fails if one raises, renders nothing, or
-loses its provenance panel. `python scripts/check_dashboard_pages.py` runs the same check and
+`tests/test_dashboard_pages.py` renders all sixteen pages and fails if one raises, renders nothing, or
+loses its provenance panel. `tests/test_five_panels.py` pins the five-panel page's figures the
+same way, panel by panel. `python scripts/check_dashboard_pages.py` runs the same check and
 prints what each page produced.
 
 ## The studies
@@ -121,6 +124,7 @@ prints what each page produced.
 | E – improvements | One change at a time: settings, gating, day type, Kalman, combined; adaptation speed | `study_e_improvements.py --step <name>` | `outputs/study_e/` |
 | F – euros | The improvement settled at the real 2025–26 reBAP | `study_f_euros.py` | `outputs/study_f/` |
 | Threshold | At what herd size does the herd move the reBAP it settles against? | `study_6_rebap_threshold.py` | `outputs/study_6_rebap_threshold/` |
+| Balancing group at fleet scale | What does an unplanned price-aware fleet of 300–400 devices cost a balancing group at the real reBAP, and what does scheduling it save? | `study_31_balancing_group.py` | `outputs/study_31_balancing_group/` |
 
 All scripts run from the project folder (`python scripts/<name>.py`). Gradient boosting and the
 hybrids need scikit-learn; the FeederBW conversion needs pyarrow (`pip install -r requirements.txt`).

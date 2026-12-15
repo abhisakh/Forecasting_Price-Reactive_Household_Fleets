@@ -1717,3 +1717,490 @@ def methods():
         st.code("python scripts/study_c_real_feeders.py\npython scripts/study_d_library.py\n"
                 "python scripts/study_e_improvements.py --step combined\npython scripts/study_f_euros.py\n"
                 "python scripts/build_dashboard_data.py\nstreamlit run dashboard/app.py", language="bash")
+
+
+# ------------------------------------------------------------------------------------------ five panels
+# The five-panel dashboard: detection -> recovery -> reBAP -> scale -> value.
+# Every number on the page is read from a committed artefact; nothing is typed in.
+ARM_COLOUR = {"baseline (no prices)": ORANGE, "fleet-aware (our model)": BLUE,
+              "oracle (herd known)": GREY,
+              "herd deviation (unforecast fleet)": VIOLET}
+ARM_SHORT = {"baseline (no prices)": "baseline (no price knowledge)",
+              "fleet-aware (our model)": "fleet-aware (our model)",
+              "oracle (herd known)": "oracle (herd known exactly)",
+              "herd deviation (unforecast fleet)": "the fleet's own deviation"}
+
+# the behaviour families: the price-following ones (batteries and EVs) and the
+# flat-rate one. The names are the study's own (scripts/study_20_weave_detector.py).
+BATTERY_FAMILIES = ["cheapest_n", "threshold", "staggered", "batt_fleet", "optimizer_fleet"]
+EV_FAMILIES = ["ev_cheapest_fleet", "ev_continuous_fleet", "ev_limit_fleet"]
+
+
+# ------------------------------------------------------------------------------ panel 1
+def panel_detection() -> None:
+    """Panel 1: the price-following signal on real meters, against ordinary portfolios.
+
+    Two statistics live in this repo and they must not be mixed:
+      - the DAY-level gate, on the real portfolios' daily signals (4,160 days);
+      - the PORTFOLIO-level false alarms, on 600 ordinary portfolios (8 fire).
+    Both are quoted here, each with its own denominator.
+    """
+    gate = D.csv("study_20_weave_detector/gate_metrics.csv")
+    claims = D.csv("study_20_weave_detector/portfolio_claims.csv")
+    false_alarms = D.csv("study_29_false_alarms/false_alarms.csv")
+    if gate is None or claims is None or false_alarms is None:
+        st.info("the Weave detector artefacts are missing: "
+                "`outputs/study_20_weave_detector/` and `outputs/study_29_false_alarms/`.",
+                icon=":material/info:")
+        return
+
+    strict = gate[gate["quantile"].astype(float) == 1.0].iloc[0]
+    loose = gate[gate["quantile"].astype(float) == 0.99].iloc[0]
+    thr = float(strict["threshold"])
+
+    # the portfolio-level comparison: the largest daily signal each portfolio ever
+    # produced. The real portfolios' artefact carries the price-following signal
+    # (their library has no flat-rate family), and the ordinary portfolios' artefact
+    # carries it as signal_price_following: the SAME statistic on the SAME curves.
+    n_fa = len(false_alarms)
+    fa_fire = int((false_alarms["signal_price_following"] > thr).sum())
+    real_fire = int((claims["signal_max"] > thr).sum())
+
+    c = st.columns(4)
+    kpi(c[0], "The gate", f"{thr:.5f}",
+        "the strict gate: the maximum of the real portfolios' daily signal", BLUE)
+    kpi(c[1], "Real portfolios that fire", f"{real_fire} of {len(claims)}",
+        "at the strict gate, on the price-following signal", GREY)
+    kpi(c[2], "Ordinary portfolios that fire", f"{fa_fire} of {n_fa}",
+        f"the false-alarm rate, {fa_fire / n_fa:.2%}", VIOLET)
+    kpi(c[3], "Day-level precision", f"{float(strict['precision']):.3f}",
+        f"recall {float(strict['recall']):.3f}, F1 {float(strict['f1']):.3f}", BLUE)
+
+    fig = go.Figure()
+    fig.add_trace(go.Histogram(
+        x=claims["signal_max"], name=f"real portfolios ({len(claims)} feeders)",
+        marker=dict(color=BLUE, opacity=0.8), nbinsx=28,
+        hovertemplate="real portfolios<br>%{x:.4f} kW/home<br>%{y} portfolios<extra></extra>"))
+    fig.add_trace(go.Histogram(
+        x=false_alarms["signal_price_following"], name=f"ordinary portfolios ({n_fa} clean)",
+        marker=dict(color=GREY, opacity=0.6), nbinsx=28,
+        hovertemplate="ordinary portfolios<br>%{x:.4f} kW/home<br>%{y} portfolios<extra></extra>"))
+    fig.add_vline(x=thr, line=dict(color=ORANGE, width=2, dash="dash"),
+                  annotation_text=f"the strict gate, {thr:.4f}",
+                  annotation_position="top right")
+    fig.add_vline(x=float(loose["threshold"]), line=dict(color=VIOLET, width=1.5, dash="dot"),
+                  annotation_text=f"the 99% gate, {float(loose['threshold']):.4f}",
+                  annotation_position="top left")
+    fig.update_layout(barmode="overlay", height=390, margin=dict(l=0, r=0, t=30, b=0),
+                       xaxis=dict(title="the price-following signal, kW per home"),
+                       yaxis=dict(title="portfolios"), legend=dict(orientation="h", y=1.14))
+    show(fig, key="p1_hist")
+
+    # the claimed device count: what the detector says is out there
+    fig2 = go.Figure()
+    fig2.add_trace(go.Histogram(x=claims["claim_total"], name="real portfolios",
+                                marker=dict(color=BLUE, opacity=0.8), nbinsx=28,
+                                hovertemplate="real portfolios<br>%{x:.2f} devices"
+                                              "<br>%{y} portfolios<extra></extra>"))
+    fig2.add_trace(go.Histogram(x=false_alarms["claim_total"], name="ordinary portfolios",
+                                marker=dict(color=GREY, opacity=0.6), nbinsx=28,
+                                hovertemplate="ordinary portfolios<br>%{x:.2f} devices"
+                                              "<br>%{y} portfolios<extra></extra>"))
+    fig2.update_layout(barmode="overlay", height=340, margin=dict(l=0, r=0, t=10, b=0),
+                        xaxis=dict(title="devices claimed, per portfolio"),
+                        yaxis=dict(title="portfolios"), legend=dict(orientation="h", y=1.16))
+    show(fig2, key="p1_claims")
+
+    takeaway(
+        f"<b>What this shows.</b> The price-following signal on real meters. At the strict gate "
+        f"(&hellip;the maximum of the real portfolios' own daily signal, read from the artefact) "
+        f"<b>{real_fire} of {len(claims)}</b> real portfolios fire and <b>{fa_fire} of {n_fa}</b> "
+        f"ordinary portfolios do ({fa_fire / n_fa:.2%}), against a claimed-device count that sits "
+        f"in the same place on both populations. <b>The day-level view is the other half of the "
+        f"claim, and it has its own denominator.</b> Over the "
+        f"{int(float(strict['real_days'])):,} scored days of the real portfolios, the strict gate "
+        f"fires on <b>{int(float(strict['false_alarm_days']))}</b> of them, while the treatment arm "
+        f"fires on {int(float(strict['treatment_days_fired']))} of "
+        f"{int(float(strict['treatment_days']))} &mdash; precision "
+        f"{float(strict['precision']):.3f}, recall {float(strict['recall']):.3f}, F1 "
+        f"{float(strict['f1']):.3f}. The looser 99% gate trades that for recall: "
+        f"{int(float(loose['treatment_days_fired']))} of {int(float(loose['treatment_days']))} days "
+        f"fire against {int(float(loose['false_alarm_days']))} of "
+        f"{int(float(loose['real_days'])):,} real days, so precision {float(loose['precision']):.3f}, "
+        f"recall {float(loose['recall']):.3f}, F1 {float(loose['f1']):.3f}. "
+        f"<b>Read the two gates as one choice</b>, not two results: the strict gate has no false "
+        f"alarms and misses two thirds of the fleet's days; the 99% gate catches every day and "
+        f"pays a {float(loose['false_alarm_days']) / float(loose['real_days']):.2%} false-alarm rate.")
+
+
+# ------------------------------------------------------------------------------ panel 2
+def panel_recovery() -> None:
+    """Panel 2: what the detector claims when a known herd is injected."""
+    arms = D.csv("study_20_weave_detector/injection_arms.csv")
+    if arms is None:
+        st.info("`outputs/study_20_weave_detector/injection_arms.csv` is missing.",
+                icon=":material/info:")
+        return
+
+    arms = arms.set_index("arm")
+    target = arms.loc["C: + price-aware batteries (the target)"]
+    combo = arms.loc["D: + both battery fleets and EVs"]
+
+    inj_batt = int(target["injected_price_aware"])
+    rec_batt = float(target["claim_cheapest_n"])
+    inj_ev = int(combo["injected_evs"])
+    rec_ev = float(combo["claim_ev_cheapest_fleet"])
+
+    c = st.columns(4)
+    kpi(c[0], "Price-aware batteries injected", f"{inj_batt}",
+        "into a real Weave portfolio", GREY)
+    kpi(c[1], "Recovered", f"{rec_batt:.1f}",
+        f"on the price-following curve, {rec_batt / inj_batt:.1%} of the {inj_batt} injected", BLUE)
+    kpi(c[2], "EVs injected", f"{inj_ev}", "the arm with both fleets and the EVs", GREY)
+    kpi(c[3], "Recovered", f"{rec_ev:.1f}",
+        f"on the EV curve, against {inj_ev} injected", BLUE)
+
+    rows = []
+    for arm, row in arms.iterrows():
+        rows.append({
+            "arm": arm,
+            "injected: price-aware / flat-rate / EVs": (
+                f"{int(row['injected_price_aware'])} / {int(row['injected_flat_rate'])}"
+                f" / {int(row['injected_evs'])}"),
+            "claimed on cheapest_n": float(row["claim_cheapest_n"]),
+            "claimed on the battery families": float(sum(row[f"claim_{f}"] for f in BATTERY_FAMILIES)),
+            "claimed on the EV families": float(sum(row[f"claim_{f}"] for f in EV_FAMILIES)),
+            "claimed in total": float(row["claim_total"]),
+            "the price-following signal, kW/home": float(row["signal_max"]),
+        })
+    t = pd.DataFrame(rows)
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(x=t["arm"], y=t["claimed on cheapest_n"],
+                         name="claimed on the price-following curve",
+                         marker=dict(color=BLUE),
+                         hovertemplate="%{x}<br>%{y:.2f} devices<extra>price-following</extra>"))
+    fig.add_trace(go.Bar(x=t["arm"], y=t["claimed on the EV families"],
+                         name="claimed on the EV families", marker=dict(color=AQUA),
+                         hovertemplate="%{x}<br>%{y:.2f} devices<extra>EV</extra>"))
+    fig.update_layout(barmode="group", height=400, margin=dict(l=0, r=0, t=30, b=0),
+                       yaxis=dict(title="devices claimed"), legend=dict(orientation="h", y=1.14))
+    show(fig, t.round(3), key="p2_arms")
+
+    takeaway(
+        f"<b>What this shows.</b> Injecting a known number of price-aware devices into a real "
+        f"portfolio and reading back what the detector claims: <b>{inj_batt} injected, "
+        f"{rec_batt:.1f} recovered</b> on the price-following curve "
+        f"({rec_batt / inj_batt:.1%}), and <b>{inj_ev} EVs recovered as {rec_ev:.1f}</b> devices. "
+        f"<b>The control arm is the point.</b> The same portfolio with nothing injected claims "
+        f"{t.iloc[0]['claimed in total']:.2f} devices in total and reaches a signal of "
+        f"{t.iloc[0]['the price-following signal, kW/home']:.4f} kW/home, so the claims in the "
+        f"treatment arms are the injection and not the population. The arms also separate: the "
+        f"flat-rate fleet, which is the same technology at the same size, is not claimed on the "
+        f"price-following curve at all.")
+
+
+# ------------------------------------------------------------------------------ panel 3
+def panel_rebap() -> None:
+    """Panel 3: what an unplanned herd costs a balancing group at the real reBAP."""
+    summary = D.csv("study_31_balancing_group/summary.csv")
+    daily = D.csv("study_31_balancing_group/daily.csv")
+    curve = D.csv("study_31_balancing_group/spread_curve.csv")
+    if summary is None or daily is None or curve is None:
+        st.info("`outputs/study_31_balancing_group/` is missing. Run "
+                "`python scripts/study_31_balancing_group.py` from the repository root.",
+                icon=":material/info:")
+        return
+
+    n_dev = int(summary["devices"].max())
+    s = summary[summary.devices == n_dev].set_index("arm")
+    base = s.loc["baseline (no prices)"]
+    ours = s.loc["fleet-aware (our model)"]
+    oracle = s.loc["oracle (herd known)"]
+    herd_arm = s.loc["herd deviation (unforecast fleet)"]
+    crv = curve.iloc[0]
+    slope = float(crv["slope_short_side_eur_mwh_per_mw"])
+
+    d = daily[(daily.devices == n_dev)
+              & (daily.arm == "herd deviation (unforecast fleet)")].copy()
+    d["day"] = pd.to_datetime(d["day"])
+    peak = d.loc[d["exposure_eur"].idxmax()]
+
+    c = st.columns(4)
+    kpi(c[0], "The fleet", f"{n_dev} devices",
+        f"peak {herd_arm.herd_peak_mw:.2f} MW, on top of 1,238 real homes", GREY)
+    kpi(c[1], "The fleet's own deviation", f"{herd_arm.imbalance_mwh_per_year:,.0f} MWh",
+        "a year, with the base load's error taken out", ORANGE)
+    kpi(c[2], "Its reBAP exposure", f"{herd_arm.exposure_eur_per_year:,.0f} €",
+        "a year: the money at stake whatever the sign", ORANGE)
+    kpi(c[3], "In the cheap window", f"{herd_arm.cheap_window_share_of_exposure:.1%}",
+        "of the fleet's exposure falls in the day's 4 cheapest hours", BLUE)
+
+    # the daily exposure the fleet causes, so the reader sees it is a spread of ordinary days
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=d["day"], y=d["exposure_eur"], mode="lines",
+                             name="the day's exposure", line=dict(color=ORANGE, width=1),
+                             hovertemplate="%{x|%b %d}<br>%{y:,.0f} €<extra>exposure</extra>"))
+    fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0),
+                       yaxis=dict(title="the day's reBAP exposure, €"),
+                       xaxis=dict(title=""))
+    show(fig, key="p3_daily")
+
+    # the clock-hour profile: where in the day the deviation lands
+    prof = D.csv("study_31_balancing_group/profile.csv")
+    fig2 = go.Figure()
+    for arm in ("herd deviation (unforecast fleet)", "fleet-aware (our model)",
+                "oracle (herd known)"):
+        p = prof[(prof.devices == n_dev) & (prof.arm == arm)].sort_values("hour")
+        fig2.add_trace(go.Scatter(x=p["hour"], y=p["mean_abs_deviation_mw"], mode="lines+markers",
+                                  name=ARM_SHORT[arm], line=dict(color=ARM_COLOUR[arm], width=2),
+                                  hovertemplate="%{x}:00<br>%{y:.4f} MW<extra>"
+                                                + ARM_SHORT[arm] + "</extra>"))
+    fig2.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0),
+                        xaxis=dict(title="the hour of the day (local)", dtick=3),
+                        yaxis=dict(title="the mean deviation, MW"),
+                        legend=dict(orientation="h", y=1.16))
+    show(fig2, key="p3_profile")
+
+    takeaway(
+        f"<b>What this shows.</b> A balancing group of {n_dev} price-aware devices "
+        f"(peak {herd_arm.herd_peak_mw:.2f} MW) added to 1,238 real homes, forecast <b>without</b> any "
+        f"price knowledge, opens a schedule gap of <b>{herd_arm.imbalance_mwh_per_year:,.0f} MWh</b> "
+        f"a year and <b>{herd_arm.exposure_eur_per_year:,.0f} €</b> of reBAP exposure &mdash; and "
+        f"<b>{herd_arm.cheap_window_share_of_exposure:.1%}</b> of that exposure falls in the day's four "
+        f"cheapest hours, which is where the fleet charges. "
+        f"<b>The whole portfolio, not just the fleet.</b> The price-blind forecast of the entire group "
+        f"leaves <b>{base.imbalance_mwh_per_year:,.0f} MWh</b> and "
+        f"<b>{base.exposure_eur_per_year:,.0f} €</b> of unforecasted imbalance a year, of which the "
+        f"fleet is the cause; the household base load contributes the rest. "
+        f"<b>What scheduling the fleet saves.</b> Putting the herd into the Fahrplanmeldung removes "
+        f"<b>{ours.avoided_imbalance_mwh_per_year_vs_baseline:,.0f} MWh</b> and "
+        f"<b>{ours.avoided_exposure_eur_per_year_vs_baseline:,.0f} €</b> of the portfolio's "
+        f"exposure; knowing the herd exactly removes "
+        f"{oracle.avoided_imbalance_mwh_per_year_vs_baseline_oracle:,.0f} MWh. The worst day was "
+        f"{peak['day']:%d %b %Y} at {peak['exposure_eur']:,.0f} €. "
+        f"<b>The assumption on this panel.</b> The exposure is priced with the fitted merit-order "
+        f"curve: <b>{slope:.4f} EUR/MWh per MW</b> on the short side, fitted on the "
+        f"{int(crv['days'])} days of the real German market in this window.")
+
+
+# ------------------------------------------------------------------------------ panel 4
+def panel_scale() -> None:
+    """Panel 4: the deviation volume and the market feedback, 10k-100k devices."""
+    sweep = D.csv("study_6_rebap_threshold/sweep.csv")
+    herd = D.csv("herding_feedback.csv")
+    curve = D.csv("study_31_balancing_group/spread_curve.csv")
+    if sweep is None or herd is None or curve is None:
+        st.info("the scaling artefacts are missing: "
+                "`outputs/study_6_rebap_threshold/sweep.csv`, `outputs/herding_feedback.csv` "
+                "and `outputs/study_31_balancing_group/spread_curve.csv`.",
+                icon=":material/info:")
+        return
+
+    ladder = [10_000, 50_000, 100_000]
+    s = sweep[(sweep.unanticipated_share == 1.0) & (sweep.national_devices.isin(ladder))
+              & (sweep.scope == "national herd")].sort_values("national_devices")
+    h = herd[(herd.unanticipated_share == 1.0) & (herd.national_devices.isin(ladder))] \
+        .sort_values("national_devices")
+    crv = curve.iloc[0]
+    slope = float(crv["slope_short_side_eur_mwh_per_mw"])
+
+    gw = " / ".join(f"{v:.2f}" for v in h["peak_extra_imbalance_gw"])
+    shift = " / ".join(f"{v:.3f}" for v in s["mean_spread_shift_eur_mwh"])
+
+    c = st.columns(4)
+    kpi(c[0], "Devices", " / ".join(f"{int(n):,}" for n in h["national_devices"]),
+        "a national price-following fleet", GREY)
+    kpi(c[1], "Peak extra imbalance", f"{gw} GW",
+        "the linear volume, at 100% unanticipated", BLUE)
+    kpi(c[2], "Spread shift", f"{shift} EUR/MWh",
+        "the non-linear feedback on the price", VIOLET)
+    kpi(c[3], "Merit-order slope", f"{slope:.4f}",
+        "EUR/MWh per MW, the assumption behind the shift", GREY)
+
+    # the two effects on their own axes: MW on the left, EUR/MWh on the right
+    fig = go.Figure()
+    fig.add_trace(go.Bar(x=s["national_devices"], y=s["extra_imbalance_mean_abs_mw"],
+                         name="the linear part: the mean extra imbalance (MW)",
+                         marker=dict(color=BLUE), yaxis="y",
+                         hovertemplate="%{x:,} devices<br>%{y:.1f} MW<extra>deviation</extra>"))
+    fig.add_trace(go.Scatter(x=s["national_devices"], y=s["mean_spread_shift_eur_mwh"],
+                             name="the non-linear part: the reBAP spread shift (EUR/MWh)",
+                             mode="lines+markers", yaxis="y2",
+                             line=dict(color=VIOLET, width=3),
+                             hovertemplate="%{x:,} devices<br>%{y:.3f} EUR/MWh<extra>feedback</extra>"))
+    fig.update_layout(height=420, margin=dict(l=0, r=0, t=40, b=0),
+                       xaxis=dict(title="the national fleet, devices", type="category"),
+                       yaxis=dict(title="the mean extra imbalance, MW"),
+                       yaxis2=dict(title="the reBAP spread shift, EUR/MWh", overlaying="y",
+                                   side="right", showgrid=False),
+                       legend=dict(orientation="h", y=1.22))
+    show(fig, key="p4_scale")
+
+    # the share of the shift that lands in the quarter-hours that cross zero: the ramps
+    fig2 = go.Figure()
+    fig2.add_trace(go.Bar(x=s["national_devices"], y=s["quarter_hours_crossing_zero"],
+                          name="the quarter-hours where the fleet crosses zero",
+                          marker=dict(color=ORANGE),
+                          hovertemplate="%{x:,} devices<br>%{y:,} quarter-hours<extra>ramps</extra>"))
+    fig2.add_trace(go.Scatter(x=s["national_devices"], y=s["share_of_shift_in_those_hours"],
+                              name="the share of the spread shift that lands in them (%)",
+                              mode="lines+markers", line=dict(color=ORANGE, width=1, dash="dot"),
+                              hovertemplate="%{x:,} devices<br>%{y:.1f} %<extra>share</extra>"))
+    fig2.update_layout(height=340, margin=dict(l=0, r=0, t=40, b=0),
+                        xaxis=dict(title="the national fleet, devices", type="category"),
+                        yaxis=dict(title="the quarter-hours that cross zero"),
+                        yaxis2=dict(title="the share of the shift, %", overlaying="y",
+                                    side="right", showgrid=False),
+                        legend=dict(orientation="h", y=1.22))
+    show(fig2, key="p4_ramps")
+
+    takeaway(
+        f"<b>What this shows.</b> Two separate things, and they must not be added together. "
+        f"<b>The linear part</b> is the volume of deviation: a national fleet of "
+        f"{int(s['national_devices'].iloc[0]):,} devices adds "
+        f"{s['extra_imbalance_mean_abs_mw'].iloc[0]:.1f} MW of extra imbalance, and it scales "
+        f"proportionally to {s['extra_imbalance_mean_abs_mw'].iloc[2]:.1f} MW at "
+        f"{int(s['national_devices'].iloc[2]):,} devices. <b>The non-linear part</b> is the market's "
+        f"answer to it: the reBAP spread shifts by {s['mean_spread_shift_eur_mwh'].iloc[0]:.3f} EUR/MWh "
+        f"at {int(s['national_devices'].iloc[0]):,} devices and "
+        f"{s['mean_spread_shift_eur_mwh'].iloc[2]:.3f} EUR/MWh at "
+        f"{int(s['national_devices'].iloc[2]):,} &mdash; not proportional, because the merit-order "
+        f"curve is steep where the system is short and flat where it is long. The sharp ramps are "
+        f"visible too: {int(s['quarter_hours_crossing_zero'].iloc[0]):,} of the quarter-hours see the "
+        f"fleet cross zero at 10k devices, rising to "
+        f"{int(s['quarter_hours_crossing_zero'].iloc[2]):,} at 100k, and "
+        f"{s['share_of_shift_in_those_hours'].iloc[0]:.0f}&ndash;"
+        f"{s['share_of_shift_in_those_hours'].iloc[2]:.0f} % of the whole shift lands in them. "
+        f"<b>The assumption on this panel.</b> The spread shift uses the fitted merit-order "
+        f"slope of <b>{slope:.4f} EUR/MWh per MW</b> on the short side and "
+        f"<b>{float(crv['slope_long_side_eur_mwh_per_mw']):.4f}</b> on the long side, with the "
+        f"NRV-Saldo observed between {float(crv['observed_nrv_min_mw']):,.0f} and "
+        f"{float(crv['observed_nrv_max_mw']):,.0f} MW. <b>The external comparison.</b> Fraunhofer "
+        f"ISE's re-cleared day-ahead prices use an additional BESS fleet of 0.1&ndash;20 GW; their "
+        f"smallest fleet is 100 MW. The measured ladder here is "
+        f"{h['peak_extra_imbalance_gw'].iloc[0]:.2f}&ndash;{h['peak_extra_imbalance_gw'].iloc[2]:.2f} GW, "
+        f"so even the 100k-device fleet is a fraction of their smallest.")
+
+
+# ------------------------------------------------------------------------------ panel 5
+def panel_value() -> None:
+    """Panel 5: what a fleet-aware forecast saves, in MWh and euros."""
+    summary = D.csv("study_31_balancing_group/summary.csv")
+    herd = D.csv("herding_feedback.csv")
+    first = D.csv("first_estimate.csv")
+    if summary is None or herd is None:
+        st.info("`outputs/study_31_balancing_group/summary.csv` and "
+                "`outputs/herding_feedback.csv` are missing.", icon=":material/info:")
+        return
+
+    ours = summary[summary.arm == "fleet-aware (our model)"].set_index("devices")
+    n_small = int(summary["devices"].max())
+    row = ours.loc[n_small]
+    ladder = [10_000, 50_000, 100_000]
+    h = herd[(herd.unanticipated_share == 1.0) & (herd.national_devices.isin(ladder))] \
+        .sort_values("national_devices")
+
+    # the imbalance energy a fleet-aware schedule removes, per device per year, at the
+    # market level: the blind forecast's imbalance against the oracle's zero.
+    mwh_per_device = 0.0
+    if first is not None:
+        blind = first[first.forecast == "blind"]
+        mwh_per_device = float(blind["abs_imbalance_mwh_per_device_year"].iloc[0])
+
+    c = st.columns(4)
+    kpi(c[0], "Avoided imbalance", f"{row.avoided_imbalance_mwh_per_year_vs_baseline:,.0f} MWh",
+        f"a year, at {n_small} devices in one group", BLUE)
+    kpi(c[1], "Avoided exposure", f"{row.avoided_exposure_eur_per_year_vs_baseline:,.0f} €",
+        "a year, against the price-blind forecast", BLUE)
+    kpi(c[2], "Avoided per device", f"{mwh_per_device:.2f} MWh",
+        "a year and a device, at the market level", BLUE)
+    kpi(c[3], "At 100k devices", f"{h['eur_per_device_year_blind'].iloc[2]:,.0f} €",
+        "per device and year: the herd's own weight", ORANGE)
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(x=[f"{int(n):,} devices" for n in h["national_devices"]],
+                         y=h["eur_per_device_year_blind"],
+                         name="the price-blind forecast", marker=dict(color=ORANGE),
+                         hovertemplate="%{x}<br>%{y:,.0f} € per device and year"
+                                       "<extra>blind</extra>"))
+    fig.add_trace(go.Bar(x=[f"{int(n):,} devices" for n in h["national_devices"]],
+                         y=h["eur_per_device_year_average"],
+                         name="the fleet-aware forecast", marker=dict(color=BLUE),
+                         hovertemplate="%{x}<br>%{y:,.0f} € per device and year"
+                                       "<extra>fleet-aware</extra>"))
+    fig.add_hline(y=0, line=dict(color=INK2, width=1))
+    fig.update_layout(barmode="group", height=400, margin=dict(l=0, r=0, t=30, b=0),
+                       yaxis=dict(title="€ per device and year"),
+                       legend=dict(orientation="h", y=1.16))
+    show(fig, key="p5_value")
+
+    saving = (h["eur_per_device_year_blind"] - h["eur_per_device_year_average"]).to_numpy()
+    # the saving at the smallest scale is a fraction of a euro and NEGATIVE: at
+    # today's reBAP the blind forecast is paid by luck of sign. Printing that as
+    # "-0 EUR" would read as a number of zero, so it is stated as what it is.
+    small = saving[0]
+    mid, big = saving[1], saving[2]
+    takeaway(
+        f"<b>What this shows.</b> The supplier's forecast does not know the fleet follows the "
+        f"price, so every charging block is an unforecast deviation, settled at the real reBAP. "
+        f"<b>In its own balancing group at {n_small} devices</b>, scheduling the fleet removes "
+        f"<b>{row.avoided_imbalance_mwh_per_year_vs_baseline:,.0f} MWh</b> of imbalance and "
+        f"<b>{row.avoided_exposure_eur_per_year_vs_baseline:,.0f} €</b> of exposure a year; at the "
+        f"market level the imbalance a fleet-aware schedule removes is "
+        f"<b>{mwh_per_device:.2f} MWh per device per year</b>. "
+        f"<b>At national scale</b> the price-blind cost per device per year grows from "
+        f"{h['eur_per_device_year_blind'].iloc[0]:,.0f} € at 10k devices to "
+        f"{h['eur_per_device_year_blind'].iloc[2]:,.0f} € at 100k, and a fleet-aware forecast saves "
+        f"{mid:,.0f} € per device and year at 50k devices and {big:,.0f} € at 100k. At 10k the two "
+        f"forecasts sit within {abs(small):.2f} € of each other, and the blind one is the "
+        f"<i>cheaper</i> of the two &mdash; because the herd's "
+        f"own deviation moves reBAP against everyone, which is exactly the non-linear feedback "
+        f"Panel 4 measures. <b>Read the euros as exposure.</b> A price-following herd the supplier "
+        f"does not plan for leaves the portfolio off in the direction that currently helps the grid, "
+        f"so at today's reBAP a better forecast can earn less; the exposure (|error| x |reBAP - DA|) "
+        f"is the money at stake whatever the sign.")
+
+
+# ------------------------------------------------------------------------------ the page
+def five_panels() -> None:
+    """The five panels, in the order the argument runs."""
+    header("The price-aware fleet, end to end",
+           "Five panels on one page. The first two are measured on real smart meters; the last "
+           "three are measured at the real German reBAP. The chain: the detector finds the fleet "
+           "on meters it has never seen, recovers a known injection, the fleet's unforecast "
+           "charging is priced at the real reBAP, the deviation and the market's answer to it "
+           "are separated at national scale, and the value of scheduling the fleet is what is "
+           "left at the end.",
+           ["Real Weave meters", "Real German reBAP 2025-26", "One modelled layer"])
+
+    provenance(
+        measured=[
+            "The **Weave smart meters** (GB, Oct-Dec 2024): the real portfolios the detector "
+            "is scored on, and the ordinary portfolios the false-alarm rate comes from.",
+            "The **real German day-ahead prices and the real reBAP** of October 2025 - October "
+            "2026, at 15 minutes, with the NRV-Saldo they are set against.",
+            "The **household load** of 1,238 real homes on 26 low-voltage feeders (Netze BW + "
+            "KIT, FeederBW dataset), shifted onto the same period.",
+        ],
+        modelled=[
+            "The **price-aware fleet** - the devices are simulated on the real prices, so their "
+            "deviations land on the quarter-hours where reBAP is extreme.",
+            "The **national fleet** at 10k-100k devices, and the **merit-order response** to it: "
+            "the spread shift is a model of the market's answer, fitted on the real market.",
+        ],
+        why="<b>Why the panels are split this way.</b> Panels 1 and 2 answer a question about "
+            "meters: can the detector find a price-following fleet on data it has never seen? "
+            "Panels 3 to 5 answer a question about money: what does an unplanned fleet cost at "
+            "the real reBAP, and what does scheduling it save? Both questions need their own "
+            "data, so the page carries both, labelled.")
+
+    panel_detection()
+    st.divider()
+    panel_recovery()
+    st.divider()
+    panel_rebap()
+    st.divider()
+    panel_scale()
+    st.divider()
+    panel_value()
