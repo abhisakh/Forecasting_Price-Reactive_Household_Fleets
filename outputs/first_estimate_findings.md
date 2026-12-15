@@ -1521,7 +1521,7 @@ twice as large. The threshold is now **read** from Step 28's artefact rather tha
 can never again be compared against a signal from a different scale.)
 
 **And the gate has to be split.** With the family in the library the *overall* herd signal
-rises on ordinary portfolios (4 of 600 above the threshold → 10 of 600), because a night
+rises on ordinary portfolios (3 of 600 above the threshold → 8 of 600), because a night
 charger now produces a non-zero fleet signal. But the **price-following** signal does not
 move (the median claim on the price-following families is 0.0240 in both). So the gate for
 "a price-aware fleet" must be measured on the price-following curves alone — the repo
@@ -1531,9 +1531,9 @@ Measured on the 600 ordinary residential portfolios, at the threshold they set (
 
 | gate | fires on ordinary portfolios |
 |---|---|
-| the price-following signal | **4 of 600 (0.67 %)** — unchanged by the new family |
-| the flat-rate signal | 6 of 600 (1.00 %) |
-| the *overall* signal (what the old gate measured) | 10 of 600 (1.67 %) |
+| the price-following signal | **3 of 600 (0.50 %)** — unchanged by the new family |
+| the flat-rate signal | 4 of 600 (0.67 %) |
+| the *overall* signal (what the old gate measured) | 8 of 600 (1.33 %) |
 
 (These three counts are **invariant** to the scale correction: the threshold comes from the
 real portfolios and the 600 portfolios' signals are both built from their own meters, so

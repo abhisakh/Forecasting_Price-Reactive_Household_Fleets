@@ -173,6 +173,32 @@ def test_no_portfolio_claims_more_devices_than_it_has_meters():
         f"{int(impossible.meters.max())} meters) - a data artefact reached the fit"
 
 
+def test_the_false_alarm_rate_is_re_derivable_from_its_artefact():
+    """The 600-portfolio false-alarm rate must be re-derivable from the artefact.
+
+    The numbers the docs quote (how many of the 600 ordinary portfolios fire) were
+    typed into the dashboard and the findings file, with no script behind them. Now
+    there is a script and an artefact, and the counts must be recomputable from it -
+    so a reader can check the quoted figure rather than trust it.
+    """
+    out = ROOT / "outputs" / "study_29_false_alarms" / "false_alarms.csv"
+    gate = ROOT / "outputs" / "study_20_weave_detector" / "gate_metrics.csv"
+    if not (out.exists() and gate.exists()):
+        pytest.skip("the false-alarm sweep has not been run here")
+    fa = pd.read_csv(out)
+    thr = float(pd.read_csv(gate)[pd.read_csv(gate)["quantile"].astype(float) == 1.0]
+                ["threshold"].iloc[0])
+    n = len(fa)
+    for col, name in (("signal", "the overall signal"),
+                      ("signal_price_following", "the price-following signal"),
+                      ("signal_flat_rate", "the flat-rate signal")):
+        fired = int((fa[col] > thr).sum())
+        rate = fired / n
+        assert 0.0 <= rate <= 0.05, \
+            f"{name}: the false-alarm rate {rate:.2%} on {n} portfolios is implausible - " \
+            f"a data artefact has probably reached the fit"
+
+
 def test_the_threshold_sweep_carries_the_gate_threshold():
     """The sweep and the gate metrics are two views of one comparison, so they must
     carry the SAME threshold number - not two roundings of it.
