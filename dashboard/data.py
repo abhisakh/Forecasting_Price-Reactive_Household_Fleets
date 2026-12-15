@@ -58,20 +58,44 @@ def short(name: str) -> str:
     return SHORT.get(name, name[:1].upper() + name[1:])
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
+def _read_csv(path: str, mtime_ns: int, **kw) -> pd.DataFrame:
+    """Read a CSV, cached on its PATH AND ITS MTIME.
+
+    The mtime is part of the cache key, so re-running a study changes the key and
+    the dashboard picks the new file up without a restart. Without it the cache
+    would keep serving the previous run's numbers - a renderer that disagrees with
+    the artefact behind it.
+    """
+    return pd.read_csv(path, **kw)
+
+
 def csv(rel: str, **kw) -> pd.DataFrame | None:
+    """A study output, or None if it has not been built.
+
+    The existence check is OUTSIDE the cache on purpose. A missing file must never
+    be cached: the file is often built after the dashboard server started (a study
+    re-run, a fresh checkout), and a cached None would keep the page showing
+    "artefacts are missing" for ever, even though the file is right there.
+    """
     p = OUT / rel
-    return pd.read_csv(p, **kw) if p.exists() else None
+    if not p.exists():
+        return None
+    return _read_csv(str(p), p.stat().st_mtime_ns, **kw)
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
+def _read_series(path: str, mtime_ns: int) -> pd.DataFrame:
+    d = pd.read_csv(path, index_col=0)
+    d.index = pd.to_datetime(d.index, utc=True).tz_convert("Europe/Berlin")
+    return d
+
+
 def series(rel: str) -> pd.DataFrame | None:
     p = OUT / "dashboard" / rel
     if not p.exists():
         return None
-    d = pd.read_csv(p, index_col=0)
-    d.index = pd.to_datetime(d.index, utc=True).tz_convert("Europe/Berlin")
-    return d
+    return _read_series(str(p), p.stat().st_mtime_ns)
 
 
 @st.cache_data
