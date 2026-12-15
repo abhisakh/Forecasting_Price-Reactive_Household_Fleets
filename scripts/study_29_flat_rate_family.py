@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import study_20_weave_detector as S            # noqa: E402
+from fleetcast import evgate                     # noqa: E402
 from fleetcast import improvements as imp        # noqa: E402
 from fleetcast import realstudy as rs          # noqa: E402
 from fleetcast import weave                     # noqa: E402
@@ -105,12 +106,23 @@ def main() -> None:
                           freq="15min", tz="UTC")
     price15 = S.slots_for_price(px, index)
 
-    lib = build_fleet_library(price15, pd.Series(0.0, index=index),
-                              cap_kwh=S.BATTERY_KWH, pmax_kw=S.BATTERY_KW,
-                              flat_rate=True, tz="Europe/London")
+    # The library carries BOTH fixed-window families now: the battery's flat_rate_fleet
+    # and the car's ev_flat_rate. The shared fit searches the ORIGINAL families plus
+    # flat_rate_fleet, exactly as before, so every pinned price-aware number is
+    # untouched. The EV family is COLLINEAR with the 288-slot calendar (a fixed
+    # overnight block sits inside the calendar's span), so it is fitted on its own
+    # and then gated on the meters - see fleetcast.evgate.
+    lib_full = build_fleet_library(price15, pd.Series(0.0, index=index),
+                                   cap_kwh=S.BATTERY_KWH, pmax_kw=S.BATTERY_KW,
+                                   flat_rate=True, ev_flat_rate=True, tz="Europe/London")
+    shared = [c for c in lib_full.columns if c != "ev_flat_rate"]
+    lib = lib_full[shared]
+    ev_curve = lib_full["ev_flat_rate"]
     curves = lib.to_numpy() / 1000.0
     print(f"the library with the flat-rate family: {len(lib.columns)} curves "
           f"({', '.join(lib.columns)})")
+    print(f"the fixed-window EV family, fitted and gated separately: "
+          f"{ev_curve.name} ({evgate.device_nightly_kwh(ev_curve):.2f} kWh per device a night)")
 
     def fit(y, pv, meters):
         data = rs.RealData(y_real=y, homes=meters, price=price15, pv_fc=pv,
@@ -122,7 +134,8 @@ def main() -> None:
         v = W.iloc[rs.WARMUP_DAYS:]
         claimed = {c: float(v[c].median()) for c in lib.columns}
         sp, sf = split_signal(y, lib, meters, W)
-        return claimed, float(np.nanmax(sp)), float(np.nanmax(sf))
+        ev = evgate.detect_ev_flat_rate(y, data, ev_curve, tz="Europe/London")
+        return claimed, float(np.nanmax(sp)), float(np.nanmax(sf)), ev
 
     # ------------------------------------------------------------ the injection test
     fs = inj.lv_feeder_unique_id.split(" ")
@@ -149,12 +162,13 @@ def main() -> None:
     print(f"\n=== the injection test on {inj.secondary_substation_unique_id} "
           f"({int(inj.meters)} meters) ===")
     for label, y_arm in arms.items():
-        claimed, sp, sf = fit(y_arm, pv0, int(inj.meters))
+        claimed, sp, sf, ev = fit(y_arm, pv0, int(inj.meters))
         price_fams = sum(claimed[c] for c in S.BATTERY_FAMILIES + S.EV_FAMILIES)
         rows.append({"arm": label, **{f"claim_{c}": claimed[c] for c in lib.columns},
                      "claim_price_families": price_fams,
                      "claim_flat_rate_family": claimed.get("flat_rate_fleet", 0.0),
-                     "signal_price_following": sp, "signal_flat_rate": sf})
+                     "signal_price_following": sp, "signal_flat_rate": sf,
+                     **ev})
         print(f"  {label:40s} the price-following families {price_fams:6.2f}  "
               f"the flat-rate family {claimed.get('flat_rate_fleet', 0.0):6.2f}  "
               f"(signals {sp:.4f} / {sf:.4f})")
@@ -172,12 +186,13 @@ def main() -> None:
         raw = pd.concat(list(p1.values()), axis=1).sum(axis=1, skipna=True)
         y = weave.settlement_mw(raw, index)
         pvv = S.solar_term(p1, index)
-        claimed, sp, sf = fit(y, pvv, int(per.loc[f, "devices"]) if f in per.index else 1)
+        claimed, sp, sf, ev = fit(y, pvv, int(per.loc[f, "devices"]) if f in per.index else 1)
         trows.append({"feeder": f,
                       "claim_price_families": sum(claimed[c] for c in S.BATTERY_FAMILIES + S.EV_FAMILIES),
                       "claim_flat_rate_family": claimed.get("flat_rate_fleet", 0.0),
                       "signal_price_following": sp, "signal_flat_rate": sf,
-                      "fires_price": sp > THR, "fires_flat": sf > THR})
+                      "fires_price": sp > THR, "fires_flat": sf > THR,
+                      **ev})
     tail = pd.DataFrame(trows)
     tail.to_csv(OUT / "real_tail.csv", index=False, float_format="%.5f")
     print(f"  the price-following signal: median {tail.signal_price_following.median():.5f}  "
@@ -190,6 +205,10 @@ def main() -> None:
           f"{tail.claim_flat_rate_family.median():.3f} devices and up to "
           f"{tail.claim_flat_rate_family.max():.3f} (the sum over the tail: "
           f"{tail.claim_flat_rate_family.sum():.2f})")
+    print(f"  the fixed-window EV family, gated: "
+          f"{int(tail.ev_flat_rate_fires.sum())} of {len(tail)} real night chargers fire "
+          f"(raw claim median {tail.claim_ev_flat_rate_raw.median():.3f} devices, "
+          f"gated median {tail.claim_ev_flat_rate_gated.median():.3f})")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
-arm,claim_cheapest_n,claim_threshold,claim_staggered,claim_batt_fleet,claim_optimizer_fleet,claim_ev_cheapest_fleet,claim_ev_continuous_fleet,claim_ev_limit_fleet,claim_flat_rate_fleet,claim_price_families,claim_flat_rate_family,signal_price_following,signal_flat_rate
-A: real meters only (placebo),0.00000,0.00000,0.00000,0.00000,0.00000,0.52856,0.70517,1.52169,0.00000,2.75542,0.00000,0.01297,0.00000
-B: + flat-rate batteries (the baseline),0.00000,0.00000,0.00000,0.00000,0.00000,0.62788,3.48489,1.55681,7.12616,5.66958,7.12616,0.01731,0.02531
-C: + price-aware batteries (the target),19.31697,0.00000,0.00000,0.00000,0.00000,0.71221,0.64819,1.53068,0.00000,22.20805,0.00000,0.05420,0.00000
-D: + both fleets and the EVs,19.32156,0.00000,0.00000,0.00000,0.09855,10.80759,3.42322,1.57524,7.27644,35.22617,7.27644,0.07982,0.02550
+arm,claim_cheapest_n,claim_threshold,claim_staggered,claim_batt_fleet,claim_optimizer_fleet,claim_ev_cheapest_fleet,claim_ev_continuous_fleet,claim_ev_limit_fleet,claim_flat_rate_fleet,claim_price_families,claim_flat_rate_family,signal_price_following,signal_flat_rate,claim_ev_flat_rate_raw,claim_ev_flat_rate_gated,measured_night_kwh,implied_nightly_kwh,ev_flat_rate_energy_ok,ev_flat_rate_magnitude_ok,ev_flat_rate_fires,claim_ev_flat_rate,device_nightly_kwh
+A: real meters only (placebo),0.00000,0.00000,0.00000,0.00000,0.00000,0.52856,0.70517,1.52169,0.00000,2.75542,0.00000,0.01297,0.00000,0.10778,0.00000,18.33034,3.13898,True,False,False,0.00000,29.12503
+B: + flat-rate batteries (the baseline),0.00000,0.00000,0.00000,0.00000,0.00000,0.62788,3.48489,1.55681,7.12616,5.66958,7.12616,0.01731,0.02531,1.99209,1.99209,177.27216,58.01957,True,True,True,1.99209,29.12503
+C: + price-aware batteries (the target),19.31697,0.00000,0.00000,0.00000,0.00000,0.71221,0.64819,1.53068,0.00000,22.20805,0.00000,0.05420,0.00000,1.63257,1.63257,71.50955,47.54880,True,True,True,1.63257,29.12503
+D: + both fleets and the EVs,19.32156,0.00000,0.00000,0.00000,0.09855,10.80759,3.42322,1.57524,7.27644,35.22617,7.27644,0.07982,0.02550,7.97322,7.97322,395.58201,232.22030,True,True,True,7.97322,29.12503

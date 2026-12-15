@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import study_20_weave_detector as S            # noqa: E402
+from fleetcast import evgate                   # noqa: E402
 from fleetcast import improvements as imp      # noqa: E402
 from fleetcast import realstudy as rs          # noqa: E402
 from fleetcast import weave                     # noqa: E402
@@ -117,9 +118,16 @@ def main() -> None:
     index = pd.date_range(lo, hi - pd.Timedelta(hours=1), freq="15min", tz="UTC")
     px = S.load_price()
     price15 = S.slots_for_price(px, index)
-    lib = build_fleet_library(price15, pd.Series(0.0, index=index),
-                              cap_kwh=S.BATTERY_KWH, pmax_kw=S.BATTERY_KW,
-                              flat_rate=True, tz="Europe/London")
+    # The library carries the fixed-window EV family too, but the SHARED fit does not
+    # search it: the EV curve is collinear with the 288-slot calendar, and adding it to
+    # the shared fit would move the price-aware false-alarm rate this study has pinned.
+    # It is fitted on its own and gated on the meters - see fleetcast.evgate.
+    lib_full = build_fleet_library(price15, pd.Series(0.0, index=index),
+                                   cap_kwh=S.BATTERY_KWH, pmax_kw=S.BATTERY_KW,
+                                   flat_rate=True, ev_flat_rate=True, tz="Europe/London")
+    shared = [c for c in lib_full.columns if c != "ev_flat_rate"]
+    lib = lib_full[shared]
+    ev_curve = lib_full["ev_flat_rate"]
     curves = lib.to_numpy() / 1000.0
 
     want = {f for s in port.lv_feeder_unique_id for f in s.split(" ")}
@@ -181,6 +189,7 @@ def main() -> None:
         W.columns = lib.columns
         sig = imp.herd_signal(y, data, lib.to_numpy(), int(p.meters), W=W)
         sp, sf = split_signal(y, lib, int(p.meters), W)
+        ev = evgate.detect_ev_flat_rate(y, data, ev_curve, tz="Europe/London")
         v = W.iloc[rs.WARMUP_DAYS:]
         row = {"portfolio": p.secondary_substation_unique_id, "meters": int(p.meters),
                "signal": float(np.nanmax(sig)),
@@ -188,6 +197,7 @@ def main() -> None:
                "signal_flat_rate": float(np.nanmax(sf))}
         for c in lib.columns:
             row[f"claim_{c}"] = float(v[c].median())
+        row.update(ev)
         rows.append(row)
     res = pd.DataFrame(rows)
     res["price_families"] = sum(res[f"claim_{c}"] for c in S.BATTERY_FAMILIES)
@@ -209,10 +219,17 @@ def main() -> None:
     fires = int((res.signal > thr).sum())
     fires_price = int((res.signal_price_following > thr).sum())
     fires_flat = int((res.signal_flat_rate > thr).sum())
+    fires_ev = int(res.ev_flat_rate_fires.sum())
     print(f"\nthe false-alarm rate at the threshold {thr:.5f}:")
     print(f"  the overall signal:      {fires} of {len(res)} ({fires / len(res):.2%})")
     print(f"  the price-following one: {fires_price} of {len(res)} ({fires_price / len(res):.2%})")
     print(f"  the flat-rate one:       {fires_flat} of {len(res)} ({fires_flat / len(res):.2%})")
+    print(f"  the gated fixed-window EV one: {fires_ev} of {len(res)} ({fires_ev / len(res):.2%})")
+    print(f"    the raw claim: median {res.claim_ev_flat_rate_raw.median():.4f} devices, "
+          f"max {res.claim_ev_flat_rate_raw.max():.4f}")
+    print(f"    the energy condition alone passes on "
+          f"{int(res.ev_flat_rate_energy_ok.sum())} of {len(res)}; the magnitude "
+          f"condition on {int(res.ev_flat_rate_magnitude_ok.sum())}")
     print(f"  the signal: median {res.signal.median():.5f}  "
           f"99 % {res.signal.quantile(.99):.5f}  max {res.signal.max():.5f}")
     print(f"  the price-following families: median {res.price_families.median():.4f}  "

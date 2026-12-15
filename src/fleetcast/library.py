@@ -142,6 +142,7 @@ FLEET_FAMILIES = {"evcc_battery": "batt_fleet", "optimizer": "optimizer_fleet", 
 def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int = 60, seed: int = 999,
                         ranges: dict | None = None, cap_kwh: float = 10.0,
                         pmax_kw: float = 5.0, flat_rate: bool = False,
+                        ev_flat_rate: bool = False,
                         tz: str = TZ) -> pd.DataFrame:
     """Library of representative FLEETS: per family the average device (kW) of a small simulated
     fleet with assumed setting ranges, plus the original three curves. A fleet average is smooth
@@ -160,6 +161,12 @@ def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int
     the pinned German numbers must not move without a decision. Where the market's cheapest
     hours coincide with a fixed night window - as they do in GB in Oct-Dec 2024 - a
     flat-rate charger is otherwise fitted by the price-following curves.
+
+    ev_flat_rate=True adds `ev_flat_rate`: a car on a fixed overnight SCHEDULE. It is
+    UNIDIRECTIONAL (charge-only, never discharging to the house), so it is a different shape
+    from the battery's flat-rate family and gets its own column rather than sharing one. It
+    is opt-in for the same reason `flat_rate` is.
+
     tz is the market's local time: a family that follows a fixed clock depends on it."""
     from .foreign import ForeignConfig, simulate_foreign
     house_kw = pd.Series(house_shape(price.index) * 4500 / 8766, index=price.index)  # public profile
@@ -176,6 +183,11 @@ def build_fleet_library(price: pd.Series, pv_fc_mw: pd.Series, n_per_family: int
                             ranges=dict(used), tz=tz)
         cols["flat_rate_fleet"] = (simulate_foreign(price, house_kw, cfg, causal=True)["flat_night"]
                                    .to_numpy() * 1000 / n_per_family)
+    if ev_flat_rate:
+        cfg = ForeignConfig(n_devices=n_per_family, shares={"ev_flat_night": 1.0}, seed=seed,
+                            ranges=dict(used), tz=tz)
+        cols["ev_flat_rate"] = (simulate_foreign(price, house_kw, cfg, causal=True)["ev_flat_night"]
+                                .to_numpy() * 1000 / n_per_family)
     return cols
 
 

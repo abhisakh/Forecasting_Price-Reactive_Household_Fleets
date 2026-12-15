@@ -1550,6 +1550,120 @@ that something is there — which is the north star's "differentiation" half. An
 2024 data is that GB household charging at scale is **not** price-aware.
 
 
+## Step 29c – the fixed-window EV family and its physical energy gate
+
+(`study_29_flat_rate_family.py`, `study_29_false_alarms.py`; Mac run 15 Dec 2026)
+
+Step 29 added the *battery's* flat-rate family: a battery on a night tariff, charging in a
+fixed window because the TARIFF says so. The same thing happens to a CAR, and it is the
+commoner case: a car on a fixed overnight schedule charges whether or not the price is doing
+anything. This step adds that family — `ev_flat_rate` — and the mechanism that makes it
+detectable at all.
+
+**The family.** A unidirectional, charge-only curve: positive overnight charging power,
+strictly zero in the day, at a standard charger size, starting at a local hour spread across
+a window and running for a fixed duration. It is parameterized in the market's local time,
+because a fixed-clock family depends on it. It is **opt-in** (`ev_flat_rate=True`), so the
+default library — and every pinned German number — is unchanged; a test asserts that every
+existing column is byte-identical when the family is added.
+
+**Why it needs a different gate.** The price-following families are gated by a *signal
+threshold*: their curves are not collinear with the 288-slot calendar, so a claim above the
+threshold is a claim the meters support. The fixed-window EV family **is** collinear with
+that calendar: its overnight block sits inside the calendar's span, so the fit can put
+weight on the curve without the meters showing any overnight charging at all — a phantom
+claim. A threshold cannot separate the two, because the phantom and the real thing produce
+the same signal.
+
+So this family is gated on the **meters**, not on a threshold. Two conditions:
+
+1. **Energy conservation.** The energy the portfolio actually shows in the charging window
+   must reach at least half the energy the claim implies. The device's nightly energy is
+   **derived from the curve**, not typed, so the bound follows the charger size and the
+   charging duration automatically.
+2. **Magnitude.** More than one device, so a single appliance cannot trigger a fleet claim.
+
+The measured energy is the **excess over the portfolio's own ordinary load** in that window —
+the charging block isolated the way Step 30 isolates it. Without that subtraction the
+household's own night load would satisfy the gate for every portfolio and the gate would
+never bind.
+
+The gate applies to this family **alone**. The price-following families keep their own
+signal threshold, and the tests assert that the gate is not reachable from the
+price-following path.
+
+**Where the family must sit, and why it is fitted on its own.** A fixed overnight window
+is *inside* the 288-slot calendar's span: the calendar can represent any fixed window
+with a non-negative weight, so the EV curve and the calendar are collinear by
+construction. Three things were measured before the design was fixed.
+
+*The family cannot join the shared fit.* Fitting the EV curve inside the shared fit
+moves the pinned price-aware numbers — the placebo arm's price-family claim goes
+**2.755 → 2.109** and the price-aware arm's **22.208 → 21.490**. The zero-regression
+guardrail forbids it, so the EV family is fitted **on its own**, and the price-aware
+numbers are untouched by construction.
+
+*The claim must be isolated from the ordinary load.* The 288-slot calendar is penalised
+in the ridge while the extra library columns are not, so an unpenalised column inside it
+soaks up the calendar's regularisation bias. The bidirectionality of the battery
+families protects them — a flat-rate battery that discharges in the day cannot simply
+absorb a positive night bump — but a **charge-only** EV curve can, and it does: fitted
+to the raw load it claims **23.6 devices on the placebo arm** of the injection test,
+where the meters show **10.7 kWh** of night charging, i.e. **0.37 devices' worth**. That
+is a ridge artefact, not a device count. Removing the portfolio's own ordinary load
+first (each day's average power subtracted, the same isolation Step 30 uses) brings the
+same placebo arm's claim to **0.108 devices**, which is the right order of magnitude.
+
+*The window must be the real one.* The excess energy of the 40 real night chargers, by
+local hour, peaks at **01:00** and holds **93.9 %** of its total inside 23:00–07:00
+(GB's Economy 7 off-peak) against **89.3 %** inside 00:00–06:00. So the measured window
+is the **23:00–07:00** one, and the family's own window (00:00–02:00 start, 4 hours)
+sits inside it.
+
+**The device's nightly energy is derived, not typed**: from the library curve's own
+daily integral, so it follows the charger size and the charging duration. At the
+standard 7.35 kW and 4 hours it is **29.13 kWh** a night.
+
+**What the gate does, measured.** On the **40 real night chargers** the gated family
+fires on **36 of 40**; the raw claim has a median of **1.824 devices** and the measured
+night energy a median of **83.4 kWh**, so the claim and the meters agree to within a
+factor of about one. All 40 pass the energy condition and **36 of 40** pass the
+magnitude condition (> 1 device) — the four that do not are the feeders whose block is
+too small to be a fleet.
+
+On the **600 ordinary portfolios** the same gate fires on **21 of 600 (3.50 %)**. That
+rate is higher than the price-following gate's **3 of 600 (0.50 %)**, and the reason is
+visible in the artefact: on an ordinary portfolio the raw claim has a median of
+**0.0064 devices** — essentially nothing — so the **energy condition passes on all 600**
+and the gate is decided entirely by the **magnitude condition**, which passes on 21.
+The two gates therefore fail differently, and the honest reading is that this family
+detects a fixed-window overnight block at a **3.5 %** false-alarm rate against the
+price-following gate's **0.5 %**: less specific, and stated as such.
+
+**The existing gates did not move.** The price-following false-alarm rate is **3 of
+600 (0.50 %)**, the flat-rate one **4 of 600 (0.67 %)** and the overall signal **8 of
+600 (1.33 %)** — identical to the committed values, and all 15 pre-existing columns of
+the false-alarm artefact are byte-for-byte unchanged. The price-aware recovery on the
+Weave detector is also untouched: **19.0107** of 20 price-aware batteries and
+**11.1121** of 10 EVs.
+
+**What the gate cannot do, stated plainly.** On the injection test the family also
+fires on the arms that contain **flat-rate BATTERIES** (arm B) and **price-aware
+batteries** (arm C) — the arms that contain no cars at all. The reason is physical, and
+it was measured rather than guessed: on the isolated series the battery's *discharge* is
+clipped away, so a night-tariff battery's charging block and a car's are the same
+signal, and no threshold on that signal can separate them. Adding the flat-rate curve
+as a competing regressor does **not** help (the claim moves from 1.992 to 2.176 and the
+verdict is unchanged), because the competition happens after the clipping.
+
+So the honest reading is: **the gated EV family detects a fixed-window overnight
+CHARGING BLOCK, and it does not by itself attribute that block to a car rather than to
+a battery.** Attributing it needs the family that *discharges* in the day — the
+bidirectional `flat_rate_fleet` curve — which is why the two families are reported
+side by side rather than merged, and why the gate is deliberately limited to the
+collinear family. A third condition (a daytime-discharge check) would separate them,
+but it is not part of the specified gate and is not claimed here.
+
 ## Step 30 – the population timing test: does ANY Weave feeder follow the price?
 
 (`study_30_population_timing.py`; Mac run 15 Dec 2026)

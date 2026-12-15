@@ -816,6 +816,74 @@ def test_the_flat_rate_family_claims_match_the_artifact(findings, readme):
         "the flat-rate family must claim the real night chargers"
 
 
+def test_the_fixed_window_ev_family_claims_match_the_artifact(findings, readme):
+    """Step 29c: the fixed-window EV family, gated on the meters.
+
+    The gate's two verdicts and the counts it produces must be read from the
+    artefacts, not typed: the false-alarm rate on the 600 ordinary portfolios and
+    the detection count on the 40 real night chargers each have their own
+    denominator, and the documentation must quote both.
+    """
+    fa = pd.read_csv(ROOT / "outputs" / "study_29_false_alarms" / "false_alarms.csv")
+    tail = pd.read_csv(ROOT / "outputs" / "study_29_flat_rate_family" / "real_tail.csv")
+
+    for col in ("ev_flat_rate_fires", "claim_ev_flat_rate_raw", "claim_ev_flat_rate_gated",
+                "measured_night_kwh", "implied_nightly_kwh", "ev_flat_rate_energy_ok",
+                "ev_flat_rate_magnitude_ok", "device_nightly_kwh"):
+        assert col in fa.columns, (
+            f"the false-alarm artefact must carry {col}; the gate's raw and gated "
+            f"values belong in the artefact, not only in the script's output")
+        assert col in tail.columns, f"the real-tail artefact must carry {col}"
+
+    # the gate is a gate: where it fires, the gated claim is the raw one, and where
+    # it does not, the gated claim is zero. A claim that is silently zeroed is not
+    # a defect; a claim that is silently KEPT is.
+    fired = fa[fa.ev_flat_rate_fires]
+    blocked = fa[~fa.ev_flat_rate_fires]
+    assert (fired.claim_ev_flat_rate_gated == fired.claim_ev_flat_rate_raw).all(), (
+        "a firing portfolio must keep its raw claim")
+    assert (blocked.claim_ev_flat_rate_gated == 0.0).all(), (
+        "a blocked portfolio must have a zero gated claim")
+    assert (blocked.claim_ev_flat_rate_raw >= 0.0).all(), (
+        "the raw claim must still be logged for a blocked portfolio")
+
+    # the magnitude condition: the gate must reject a single device
+    assert not fa[fa.claim_ev_flat_rate_raw <= 1.0].ev_flat_rate_fires.any(), (
+        "the gate must not fire on a single device")
+
+    # the claim must be a DEVICE COUNT, not a ridge artefact. The ordinary
+    # portfolios have no fixed-window charging, so a claim of tens of devices
+    # there is the artefact the isolation removes.
+    assert fa.claim_ev_flat_rate_raw.max() < 25.0, (
+        f"the largest raw claim on an ordinary portfolio is "
+        f"{fa.claim_ev_flat_rate_raw.max():.2f} devices; that is the calendar's "
+        f"regularisation bias, not a device count")
+
+    # the energy condition, checked on the artefact's own numbers: the measured
+    # night energy must reach half the implied energy where the condition passes,
+    # and fall short of it where it fails.
+    ok = fa[fa.ev_flat_rate_energy_ok]
+    assert (ok.measured_night_kwh >= 0.5 * ok.implied_nightly_kwh).all(), (
+        "a portfolio whose energy condition passed must show at least half the "
+        "implied energy")
+    bad = fa[~fa.ev_flat_rate_energy_ok]
+    assert (bad.measured_night_kwh < 0.5 * bad.implied_nightly_kwh).all(), (
+        "a portfolio whose energy condition failed must show less than half the "
+        "implied energy")
+
+    # the documentation must quote both counts with their own denominators
+    ev_false = int(fa.ev_flat_rate_fires.sum())
+    ev_detect = int(tail.ev_flat_rate_fires.sum())
+    for text_doc, name in ((findings, "findings"), (readme, "README")):
+        flat = text_doc.replace("**", "")
+        assert f"{ev_false} of {len(fa)}" in flat, (
+            f"the {name} must quote {ev_false} of {len(fa)} for the EV family's "
+            f"false-alarm rate")
+        assert f"{ev_detect} of {len(tail)}" in flat, (
+            f"the {name} must quote {ev_detect} of {len(tail)} for the EV family's "
+            f"detection count")
+
+
 def test_the_weave_detector_claims_match_the_artifact(findings, readme):
     """Step 28: the north star on real meters - precision, recall, the false-alarm rate."""
     arms = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "injection_arms.csv")

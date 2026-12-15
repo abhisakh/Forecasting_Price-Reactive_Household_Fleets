@@ -42,7 +42,50 @@ from .strategies import _run
 # herd (so the German studies and their pinned numbers do not move), but the library can
 # include it, and a herd can be built from it.
 FOREIGN = ("evcc_battery", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit")
-OPTIONAL = ("flat_night",)
+OPTIONAL = ("flat_night", "ev_flat_night")
+
+# The fixed-window EV charger: a car on an overnight SCHEDULE, not on the price.
+#
+# `flat_night` (a battery on a night tariff) charges in a fixed window AND discharges to
+# cover the house load. A car cannot discharge to the grid for the house, so this family is
+# UNIDIRECTIONAL: positive overnight charging power and strictly 0.0 during the day. That
+# makes it a different shape from every other family in the library, and the reason it needs
+# its own column rather than being folded into `flat_night`.
+#
+# The charging window is SMOOTH: each car starts at its own hour, drawn from a spread, so
+# the fleet's average curve ramps up and down instead of being a step. The start and the
+# duration are in the market's LOCAL time (`tz`), because a family that follows a fixed
+# clock depends on it - the same reason `flat_night` does.
+EV_FLAT_START_HOURS = (0.0, 2.0)   # the local hour the charging starts, spread
+EV_FLAT_DURATION_H = 4.0           # how long it charges
+EV_FLAT_KW = 7.35                  # the standard EV charger size
+
+
+def _ev_flat_night(t_local: pd.DatetimeIndex, n: int, rng, R) -> np.ndarray:
+    """A car charging on a fixed overnight schedule: charge-only, never discharging.
+
+    Returns the per-device grid power (kW, + = import) for every quarter-hour. Each car
+    starts at its own local hour in `ev_flat_start` and charges at `ev_flat_kw` for
+    `ev_flat_duration_h` hours. The price is never consulted.
+    """
+    kw = float(R.get("ev_flat_kw", EV_FLAT_KW))
+    start_lo, start_hi = R.get("ev_flat_start", EV_FLAT_START_HOURS)
+    duration_h = float(R.get("ev_flat_duration_h", EV_FLAT_DURATION_H))
+    start_h = rng.uniform(start_lo, start_hi, n)
+    hours = np.asarray(t_local.hour + t_local.minute / 60.0)
+    day = pd.factorize(t_local.normalize())[0]
+    out = np.zeros((len(t_local), n))
+    for d in np.unique(day):
+        rows = np.flatnonzero(day == d)
+        h = hours[rows]
+        # The car starts at its own local hour, which is inside [start_lo, start_hi) - so the
+        # whole window is inside the same local day. Hours BEFORE the earliest possible start
+        # belong to the PREVIOUS night's window, so they are shifted by a day.
+        elapsed = h + np.where(h < start_lo, 24.0, 0.0)
+        for i in range(n):
+            on = (elapsed >= start_h[i]) & (elapsed < start_h[i] + duration_h)
+            out[rows[on], i] = kw
+    return out
 
 
 HERD_RANGES = {  # the herd's settings (Study D truth)
@@ -209,6 +252,8 @@ def simulate_foreign(price: pd.Series, home_kw: pd.Series, cfg: ForeignConfig = 
             continue
         if kind in ("evcc_battery", "optimizer", "flat_night"):
             g = _batteries(kind, p, day, hour, hk, n, rng, cfg.ranges)
+        elif kind == "ev_flat_night":
+            g = _ev_flat_night(t_local, n, rng, cfg.ranges)
         else:
             g = _cars(kind, p, t_local, rng, n, cfg.ranges, causal=causal)
         out[kind] = g.sum(axis=1) / 1000.0

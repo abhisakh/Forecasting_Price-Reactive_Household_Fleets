@@ -1748,9 +1748,11 @@ def panel_detection() -> None:
     gate = D.csv("study_20_weave_detector/gate_metrics.csv")
     claims = D.csv("study_20_weave_detector/portfolio_claims.csv")
     false_alarms = D.csv("study_29_false_alarms/false_alarms.csv")
-    if gate is None or claims is None or false_alarms is None:
+    real_tail = D.csv("study_29_flat_rate_family/real_tail.csv")
+    if gate is None or claims is None or false_alarms is None or real_tail is None:
         st.info("the Weave detector artefacts are missing: "
-                "`outputs/study_20_weave_detector/` and `outputs/study_29_false_alarms/`.",
+                "`outputs/study_20_weave_detector/`, `outputs/study_29_false_alarms/` and "
+                "`outputs/study_29_flat_rate_family/`.",
                 icon=":material/info:")
         return
 
@@ -1766,6 +1768,22 @@ def panel_detection() -> None:
     fa_fire = int((false_alarms["signal_price_following"] > thr).sum())
     real_fire = int((claims["signal_max"] > thr).sum())
 
+    # The German specificity check: Feeder 45, the feeder with the strongest night-time
+    # price response on the FeederBW data. Read from the artefact, never typed.
+    german = None
+    pr = D.csv("feederbw/price_response_per_feeder.csv")
+    if pr is not None and "feeder" in pr.columns:
+        f45 = pr[pr["feeder"].astype(str) == "45"]
+        if len(f45) == 1:
+            german = f45.iloc[0]
+
+    # The fixed-window EV family is a SEPARATE claim with its OWN gate, so it has its
+    # own denominators: the 40 real night-charging feeders it must find, and the 600
+    # ordinary portfolios it must not fire on. Both are read from the artefacts.
+    ev_detect = int(real_tail["ev_flat_rate_fires"].sum())
+    n_tail = len(real_tail)
+    ev_false = int(false_alarms["ev_flat_rate_fires"].sum())
+
     c = st.columns(4)
     kpi(c[0], "The gate", f"{thr:.5f}",
         "the strict gate: the maximum of the real portfolios' daily signal", BLUE)
@@ -1775,6 +1793,23 @@ def panel_detection() -> None:
         f"the false-alarm rate, {fa_fire / n_fa:.2%}", VIOLET)
     kpi(c[3], "Day-level precision", f"{float(strict['precision']):.3f}",
         f"recall {float(strict['recall']):.3f}, F1 {float(strict['f1']):.3f}", BLUE)
+
+    # the second row: the fixed-window EV family (its own gate, its own denominators),
+    # and the German specificity check on a feeder that really does shift its load
+    c2 = st.columns(4)
+    kpi(c2[0], "Real night chargers found", f"{ev_detect} of {n_tail}",
+        "the fixed-window EV family, gated on the meters", ORANGE)
+    kpi(c2[1], "Its false-alarm rate", f"{ev_false} of {n_fa}",
+        f"the same gate on the ordinary portfolios, {ev_false / n_fa:.2%}", ORANGE)
+    kpi(c2[2], "Price-following specificity", f"{real_fire} of {len(claims)}",
+        "real portfolios that fire at the same strict gate", VIOLET)
+    if german is not None:
+        kpi(c2[3], "Feeder 45, price response", f"{german['b_dp_night'] * 1000:.1f} W/home",
+            f"the same sign on the German data, t = {german['b_dp_night'] / german['se_dp_night']:.2f}",
+            GREY)
+    else:
+        kpi(c2[3], "Feeder 45, price response", "not measured",
+            "`outputs/feederbw/price_response_per_feeder.csv` is missing", GREY)
 
     fig = go.Figure()
     fig.add_trace(go.Histogram(
@@ -1813,7 +1848,7 @@ def panel_detection() -> None:
 
     takeaway(
         f"<b>What this shows.</b> The price-following signal on real meters. At the strict gate "
-        f"(&hellip;the maximum of the real portfolios' own daily signal, read from the artefact) "
+        f"(the maximum of the real portfolios' own daily signal, read from the artefact) "
         f"<b>{real_fire} of {len(claims)}</b> real portfolios fire and <b>{fa_fire} of {n_fa}</b> "
         f"ordinary portfolios do ({fa_fire / n_fa:.2%}), against a claimed-device count that sits "
         f"in the same place on both populations. <b>The day-level view is the other half of the "
@@ -1830,7 +1865,22 @@ def panel_detection() -> None:
         f"recall {float(loose['recall']):.3f}, F1 {float(loose['f1']):.3f}. "
         f"<b>Read the two gates as one choice</b>, not two results: the strict gate has no false "
         f"alarms and misses two thirds of the fleet's days; the 99% gate catches every day and "
-        f"pays a {float(loose['false_alarm_days']) / float(loose['real_days']):.2%} false-alarm rate.")
+        f"pays a {float(loose['false_alarm_days']) / float(loose['real_days']):.2%} false-alarm rate. "
+        f"<b>A third family, with a physical gate instead of a threshold.</b> A car on a fixed "
+        f"overnight schedule sits INSIDE the 288-slot calendar the forecast already uses, so a "
+        f"signal threshold cannot separate it: the fit can claim chargers the meters never "
+        f"showed. It is therefore gated on the meters - the night energy the portfolio shows "
+        f"must account for at least half the energy the claim implies, and the claim must be "
+        f"more than one device. On the {n_tail} real night-charging feeders it finds "
+        f"<b>{ev_detect}</b>, and on the {n_fa} ordinary portfolios it fires on <b>{ev_false}</b> "
+        f"({ev_false / n_fa:.2%})."
+        + (f" <b>The German check.</b> On the German data the same behaviour appears as a "
+           f"negative night-time price response: Feeder 45 shifts "
+           f"{float(german['b_dp_night']) * 1000:.1f} &plusmn; "
+           f"{float(german['se_dp_night']) * 1000:.1f} W per home, t = "
+           f"{float(german['b_dp_night']) / float(german['se_dp_night']):.2f} &mdash; the real "
+           f"fleet charges when the price is LOW, which is the opposite of the artefacts "
+           f"above." if german is not None else ""))
 
 
 # ------------------------------------------------------------------------------ panel 2
@@ -2041,17 +2091,26 @@ def panel_scale() -> None:
     fig2 = go.Figure()
     fig2.add_trace(go.Bar(x=s["national_devices"], y=s["quarter_hours_crossing_zero"],
                           name="the quarter-hours where the fleet crosses zero",
-                          marker=dict(color=ORANGE),
+                          marker=dict(color=ORANGE, opacity=0.55),
                           hovertemplate="%{x:,} devices<br>%{y:,} quarter-hours<extra>ramps</extra>"))
     fig2.add_trace(go.Scatter(x=s["national_devices"], y=s["share_of_shift_in_those_hours"],
                               name="the share of the spread shift that lands in them (%)",
-                              mode="lines+markers", line=dict(color=ORANGE, width=1, dash="dot"),
+                              mode="lines+markers", yaxis="y2",
+                              line=dict(color=VIOLET, width=3, dash="dash"),
+                              marker=dict(size=8, color=VIOLET),
                               hovertemplate="%{x:,} devices<br>%{y:.1f} %<extra>share</extra>"))
+    # The two quantities have nothing in common in scale - the bars are counts of
+    # quarter-hours and the line is a percentage - so the line gets its own axis on
+    # the right, and that axis is ranged so the line sits CLEARLY ABOVE the bars
+    # instead of being flattened into the bottom of them.
+    share_max = float(s["share_of_shift_in_those_hours"].max())
     fig2.update_layout(height=340, margin=dict(l=0, r=0, t=40, b=0),
                         xaxis=dict(title="the national fleet, devices", type="category"),
-                        yaxis=dict(title="the quarter-hours that cross zero"),
+                        yaxis=dict(title="the quarter-hours that cross zero",
+                                   range=[0, float(s["quarter_hours_crossing_zero"].max()) * 1.35]),
                         yaxis2=dict(title="the share of the shift, %", overlaying="y",
-                                    side="right", showgrid=False),
+                                    side="right", showgrid=False,
+                                    range=[0, share_max * 1.6]),
                         legend=dict(orientation="h", y=1.22))
     show(fig2, key="p4_ramps")
 
@@ -2080,7 +2139,10 @@ def panel_scale() -> None:
         f"ISE's re-cleared day-ahead prices use an additional BESS fleet of 0.1&ndash;20 GW; their "
         f"smallest fleet is 100 MW. The measured ladder here is "
         f"{h['peak_extra_imbalance_gw'].iloc[0]:.2f}&ndash;{h['peak_extra_imbalance_gw'].iloc[2]:.2f} GW, "
-        f"so even the 100k-device fleet is a fraction of their smallest.")
+        f"that is {h['peak_extra_imbalance_gw'].iloc[0] * 1000:.0f}&ndash;"
+        f"{h['peak_extra_imbalance_gw'].iloc[2] * 1000:.0f} MW over the 10k&ndash;100k device range, "
+        f"so it STRADDLES their smallest simulated tier: the 10k fleet is below 100 MW and "
+        f"the 50k&ndash;100k fleets are above it.")
 
 
 # ------------------------------------------------------------------------------ panel 5
