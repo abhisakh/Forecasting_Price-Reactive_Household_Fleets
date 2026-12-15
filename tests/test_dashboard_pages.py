@@ -37,6 +37,7 @@ PAGES = [
     ("storenet", "Real batteries (StoreNet)"),
     ("weave_detector", "Real meters: precision & recall"),
     ("flatrate", "Price-aware or flat-rate?"),
+    ("population", "Does any feeder follow the price?"),
     ("realcheck", "Real-data check"),
     ("study_c", "C: real feeders"),
     ("study_d", "D: foreign herd"),

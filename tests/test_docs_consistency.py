@@ -747,6 +747,34 @@ def test_the_storenet_claims_match_the_artifact(findings, readme):
         assert claims[fam].max() == 0.0, f"{fam} must not be claimed on the StoreNet data"
 
 
+def test_the_population_timing_claims_match_the_artifact(findings, readme):
+    """Step 30: no Weave feeder in the 2024 population follows the price."""
+    # keep_default_na=False: the literal string "null" is a group label, not a missing value
+    t = pd.read_csv(ROOT / "outputs" / "study_30_population_timing" / "timing.csv",
+                    keep_default_na=False)
+    tail = t[t.group == "tail"]
+    null = t[t.group == "ordinary"]
+    assert len(tail) >= 250 and len(null) >= 250, "both groups must be large"
+
+    # the tail must NOT be price-tracking: its best timing correlation must stay below
+    # the null's 99th percentile, and the tail's median must not exceed the null's
+    thr = float(null.timing_corr.quantile(0.99))
+    assert float(tail.timing_corr.max()) < thr, \
+        f"a feeder in the tail follows the price: {tail.timing_corr.max():.3f} vs {thr:.3f}"
+    assert float(tail.timing_corr.median()) <= float(null.timing_corr.median()), \
+        "the tail must not be more price-tracking than ordinary feeders"
+    # the tail must really be the price-discounting group
+    assert float(tail.disc_mean.median()) > float(null.disc_mean.median()), \
+        "the tail must earn a bigger discount than the null"
+    assert float(tail.night_share.median()) > float(null.night_share.median()), \
+        "the tail must carry a bigger night block than the null"
+
+    for text, name in ((findings, "findings"), (readme, "README")):
+        flat = text.replace("**", "").replace("\u2212", "-")
+        for v in ("4.53", "-0.093", "-0.050", "+0.193", "120,209", "300"):
+            assert v in flat, f"the {name} must quote {v}"
+
+
 def test_the_flat_rate_family_claims_match_the_artifact(findings, readme):
     """Step 29: the price-aware and flat-rate fleets land on separate families."""
     arms = pd.read_csv(ROOT / "outputs" / "study_29_flat_rate_family" / "injection_arms.csv")

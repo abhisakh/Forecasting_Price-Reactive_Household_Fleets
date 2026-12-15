@@ -1498,6 +1498,56 @@ that something is there — which is the north star's "differentiation" half. An
 2024 data is that GB household charging at scale is **not** price-aware.
 
 
+## Step 30 – the population timing test: does ANY Weave feeder follow the price?
+
+(`study_30_population_timing.py`; Mac run 15 Dec 2026)
+
+Step 29 showed that the 40 feeders with the largest price discount do not follow the price.
+40 is small, and the whole claim rests on it, so this step runs the same test on **300 of the
+population's largest price discount** and on **299 randomly drawn feeders of the same
+population** (the null), on the half-hourly series.
+
+**The statistic.** For each feeder-day, the charging block is the feeder's import **minus its
+own baseline for that hour** (the median over the window), so the block is isolated from
+ordinary load; its **centroid** is the excess-weighted mean hour of that block — *where* the
+block sits. Against the market: the day's 4 cheapest hours and their centroid — *when* the
+cheap window is. Over the 92 days, the **timing correlation** says whether the block moves
+with the market. A fixed-window charger does not (the market's window slides off it); a
+price-follower's block moves with it.
+
+The market's cheap window does move: its centroid travels **4.53 h** (std) and takes 31
+distinct shapes over the window, so there is real movement to follow.
+
+**The result.**
+
+| group | n | the timing correlation (median) | 10 % | 90 % | the night share | the price discount |
+|---|---|---|---|---|---|---|
+| the tail (the largest price discount) | 300 | **−0.093** | −0.215 | +0.034 | 0.659 | **+0.118** |
+| the null (random feeders) | 299 | −0.050 | −0.169 | +0.105 | 0.224 | −0.079 |
+
+**Not one feeder in the tail follows the price.** The tail's strongest timing correlation is
+**+0.193**, and **0 of 300** reach the null's 99th percentile (+0.233) while the null itself has
+one feeder above +0.30. The tail's charging blocks are *less* price-tracking than ordinary
+feeders' — and their timing correlation is *negative*, which is what a fixed window does when
+the market's window slides away from it.
+
+So the tail's +12 % price discount comes entirely from **when** the chargers run (the night's
+cheapest hours, which is where a night tariff points) and not from **following** the price.
+
+**What this settles.** Across 120,209 Weave feeders with 60+ days of Oct–Dec 2024 data, the
+largest 300 price discount earners, tested on half-hourly meters against the market's own
+window: **there is no evidence of price-following charging in the GB 2024 data at all.** The
+population's night charging is tariff-driven. That is a strong negative, and it is the right
+one to have measured before the portfolio deadline: the flat-rate baseline is large and the
+price-aware case is not there to be found.
+
+**What it does not say.** Absence of price-following at *feeder* level is not absence at
+*household* level: a Weave feeder aggregates ~40 meters, so one 3.68 kW battery is ~0.1 % of
+its load. The blocks that are visible at feeder level (15–75 kW) are many devices at once. A
+single household battery on a dynamic tariff would be invisible in this data whatever its
+behaviour — so this test bounds what is *detectable* here, not what exists.
+
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

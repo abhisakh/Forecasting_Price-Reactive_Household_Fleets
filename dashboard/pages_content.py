@@ -208,6 +208,84 @@ def flatrate():
              f"population is mostly the flat-rate baseline, not a price-aware fleet.")
 
 
+# ------------------------------------------------------------------------------------------ population
+def population():
+    """Step 30: does ANY Weave feeder follow the price?"""
+    header("Does any real GB feeder follow the price?",
+           "The strongest negative in the project, and it is worth having measured before the "
+           "portfolio deadline. Across the 120,209 Weave feeders with 60+ days of Oct-Dec 2024, "
+           "the 300 with the largest price discount were tested on half-hourly meters against the "
+           "market's own cheap window. The statistic is the TIMING: the charging block's centroid "
+           "(its import minus its own baseline, so the block is isolated from ordinary load) against "
+           "the centroid of the day's 4 cheapest hours, day by day. A fixed-window charger does not "
+           "move with the market; a price-follower's block moves with it.",
+           ["120,209 feeders", "Half-hourly meters", "No price-following found"])
+
+    provenance(
+        measured=[
+            "The **meters**: the Weave smart-meter data, GB, Oct-Dec 2024 - 120,209 feeders with 60+ "
+            "days, and the half-hourly series for the 300 with the largest price discount and 299 "
+            "drawn at random from the same population.",
+            "The **price**: the GB day-ahead price (EMBER). Its cheap window really moves: the "
+            "centroid travels 4.53 h and the window takes 31 distinct shapes over the 92 days.",
+        ],
+        modelled=[
+            "Nothing is modelled in this test: every number is measured on the meters against the "
+            "published day-ahead price.",
+        ],
+        why="<b>Why this page matters.</b> The project's claim is about finding PRICE-AWARE charging. "
+            "If no real feeder follows the price, then the population's night charging is "
+            "tariff-driven - which makes it the flat-rate baseline the detector must see through, "
+            "and it means the positive case has to come from somewhere else.")
+
+    t = D.csv("study_30_population_timing/timing.csv")
+    if t is None:
+        return _missing("study_30_population_timing/timing.csv")
+    t = t[t.group.isin(["tail", "ordinary"])]
+    tail = t[t.group == "tail"]
+    ordinary = t[t.group == "ordinary"]
+
+    c = st.columns(4)
+    kpi(c[0], "The tail's timing corr.", f"{tail.timing_corr.median():+.3f}",
+        "300 feeders with the largest discount", BLUE)
+    kpi(c[1], "Ordinary feeders", f"{ordinary.timing_corr.median():+.3f}",
+        "299 random feeders of the same population", GREY)
+    kpi(c[2], "Price-followers found", "0 of 300",
+        "none reaches the ordinary 99th percentile", ORANGE)
+    kpi(c[3], "The tail's discount", f"{tail.disc_mean.median():+.3f}",
+        "earned entirely by WHEN, not by following", VIOLET)
+
+    fig = go.Figure()
+    for name, sub, color in (("the 300 largest price discounts", tail, BLUE),
+                              ("299 ordinary feeders", ordinary, GREY)):
+        fig.add_trace(go.Box(x=[name], y=sub.timing_corr.to_numpy(), name=name,
+                             marker=dict(color=color), boxmean=True,
+                             hovertemplate="%{y:.3f}<extra>" + name + "</extra>"))
+    thr = float(ordinary.timing_corr.quantile(0.99))
+    fig.add_hline(y=thr, line=dict(color="#b03a2e", width=2, dash="dash"),
+                  annotation_text=f"the ordinary feeders' 99th percentile ({thr:+.3f})",
+                  annotation_position="top right", annotation_font_color=INK2)
+    fig.add_hline(y=0, line=dict(color=INK2, width=1, dash="dot"),
+                  annotation_text="no movement at all", annotation_position="bottom left",
+                  annotation_font_color=INK2)
+    fig.update_layout(height=420, margin=dict(l=0, r=0, t=30, b=0), showlegend=False,
+                       yaxis=dict(title="the timing correlation"))
+    show(fig, t[["feeder", "group", "disc_mean", "night_share", "block_kwh_day",
+                 "centroid_median", "timing_corr"]])
+
+    takeaway(f"<b>The result.</b> The tail's timing correlation is <b>{tail.timing_corr.median():+.3f}</b> "
+             f"against <b>{ordinary.timing_corr.median():+.3f}</b> for ordinary feeders - the tail is "
+             f"<i>less</i> price-tracking than the population it came from, and its sign is negative, "
+             f"which is exactly what a fixed window does when the market's window slides away from it. "
+             f"The strongest feeder in the tail reaches <b>{tail.timing_corr.max():+.3f}</b> and "
+             f"<b>0 of 300</b> reach the ordinary feeders' 99th percentile ({thr:+.3f}). So the tail's "
+             f"<b>{tail.disc_mean.median():+.1%}</b> price discount comes entirely from <i>when</i> the "
+             f"chargers run - the night's cheapest hours, where a night tariff points - and not from "
+             f"following the price. <b>The limit of the test</b>: a Weave feeder aggregates ~40 meters, "
+             f"so one 3.68 kW battery is ~0.1 % of its load; this bounds what is detectable here, not "
+             f"what exists.")
+
+
 # ------------------------------------------------------------------------------------------ north star
 def northstar():
     header("The north star: finding the hidden fleet from meter readings alone",
