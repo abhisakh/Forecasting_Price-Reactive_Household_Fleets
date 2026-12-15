@@ -36,6 +36,7 @@ PAGES = [
     ("synthetic", "A & B: synthetic homes"),
     ("storenet", "Real batteries (StoreNet)"),
     ("weave_detector", "Real meters: precision & recall"),
+    ("flatrate", "Price-aware or flat-rate?"),
     ("realcheck", "Real-data check"),
     ("study_c", "C: real feeders"),
     ("study_d", "D: foreign herd"),

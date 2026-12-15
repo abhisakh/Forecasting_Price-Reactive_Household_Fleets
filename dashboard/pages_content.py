@@ -117,6 +117,97 @@ def weave_detector():
              f"flat-rate baseline stays the StoreNet's 20 measured batteries, which the model also does not claim.")
 
 
+# ------------------------------------------------------------------------------------------ flat rate
+def flatrate():
+    """Step 29: telling a price-aware charger from a flat-rate (night-tariff) one."""
+    header("Price-aware or flat-rate? The missing half of the north star",
+           "The Weave 2024 data holds a large population of night chargers, and the price curve "
+           "against the charging curve says none of them follow the price: the charging block's "
+           "centroid tracks the day's cheapest hours with a correlation of -0.016 (the ten the "
+           "detector fires on) and -0.092 (the thirty it does not). What separates the two groups "
+           "is dilution, not price-following. So the library needed a family for what these "
+           "actually are - a battery on a flat/night tariff, charging in a FIXED clock window "
+           "because the tariff says so, never because the price says so.",
+           ["Real meters", "Real price", "Both classes named"])
+
+    provenance(
+        measured=[
+            "The **meters**: the Weave smart-meter data, GB, Oct-Dec 2024, and the 40 feeders with "
+            "the largest price discount among the 120,209 with 60+ days.",
+            "The **price**: the GB day-ahead price (EMBER).",
+            "The **shape**: each feeder's own charging block, measured against its own baseline.",
+        ],
+        modelled=[
+            "The **flat-rate family**: a battery that charges in a fixed clock window (GB's Economy 7 "
+            "off-peak, 23:00-07:00) and discharges to cover the house load. It is price-independent "
+            "by construction, which is what makes it the baseline the detector has to see through.",
+            "The **library** of behaviour curves the model searches (price-steered, EV and flat-rate "
+            "families) is simulated.",
+        ],
+        why="<b>Why this page matters.</b> Detection alone is half the claim: a supplier needs to know "
+            "whether the fleet it found follows the price or simply charges at night because the "
+            "tariff says so. In GB in Oct-Dec 2024 the two are easy to confuse - the night's "
+            "cheapest hours and a fixed night window coincide on 67.9 % of days - so without this "
+            "family a flat-rate charger is fitted by the price-following curves.")
+
+    arms = D.csv("study_29_flat_rate_family/injection_arms.csv")
+    tail = D.csv("study_29_flat_rate_family/real_tail.csv")
+    if arms is None or tail is None:
+        return _missing("study_29_flat_rate_family/injection_arms.csv")
+
+    def arm(prefix):
+        return arms[arms.arm.str.startswith(prefix)].iloc[0]
+
+    target = arm("C")
+    base = arm("B")
+
+    c = st.columns(4)
+    kpi(c[0], "Price-aware fleet", f"{target.claim_price_families:.1f} / 20",
+        "claimed on the price-following families", BLUE)
+    kpi(c[1], "Flat-rate fleet", f"{base.claim_flat_rate_family:.1f} / 20",
+        "claimed on the flat-rate family", GREY)
+    kpi(c[2], "Cross-claims", "0 / 10.17",
+        "neither family picks up the other's fleet", ORANGE)
+    kpi(c[3], "Price-following gate", "0.67 %",
+        "false alarms on 600 ordinary portfolios", VIOLET)
+
+    fig = go.Figure()
+    groups = ["price-aware fleet\n(20 injected)", "flat-rate fleet\n(20 injected)"]
+    fig.add_trace(go.Bar(x=groups, y=[target.claim_price_families, base.claim_price_families],
+                         name="claimed on the price-following families", marker=dict(color=BLUE),
+                         hovertemplate="%{x}: %{y:.2f}<extra>price-following</extra>"))
+    fig.add_trace(go.Bar(x=groups, y=[target.claim_flat_rate_family, base.claim_flat_rate_family],
+                         name="claimed on the flat-rate family", marker=dict(color=GREY),
+                         hovertemplate="%{x}: %{y:.2f}<extra>flat-rate</extra>"))
+    fig.update_layout(barmode="group", height=400, legend=dict(orientation="h", y=1.14),
+                       margin=dict(l=0, r=0, t=30, b=0), yaxis=dict(title="devices claimed"))
+    show(fig, arms[["arm", "claim_price_families", "claim_flat_rate_family",
+                    "signal_price_following", "signal_flat_rate"]])
+
+    fig2 = go.Figure()
+    fig2.add_trace(go.Bar(x=["the price-following gate", "the flat-rate gate"],
+                           y=[4 / 600, 6 / 600], marker=dict(color=[BLUE, GREY]),
+                           name="the false-alarm rate on 600 ordinary portfolios",
+                           hovertemplate="%{x}: %{y:.2%}<extra>false alarms</extra>"))
+    fig2.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0),
+                       yaxis=dict(title="the share of portfolios that fire", tickformat=".1%"),
+                       showlegend=False)
+    show(fig2)
+
+    takeaway(f"<b>The result.</b> The two classes now land on <b>separate families</b>: the "
+             f"price-aware fleet of 20 is claimed as <b>{target.claim_price_families:.2f}</b> devices "
+             f"on the price-following curves and <b>{target.claim_flat_rate_family:.2f}</b> on the "
+             f"flat-rate one; the flat-rate fleet of 20 is claimed as "
+             f"<b>{base.claim_flat_rate_family:.2f}</b> on the flat-rate family and "
+             f"<b>{base.claim_price_families:.2f}</b> on the price-following ones. The gate has to "
+             f"be <b>split</b> accordingly - the overall signal rises on ordinary portfolios "
+             f"(4 to 10 of 600 above threshold) while the price-following one does not move. "
+             f"<b>What it means for the real tail.</b> On the 40 real night chargers the "
+             f"price-following signal fires on {int(tail.fires_price.sum())} of {len(tail)} and the "
+             f"flat-rate signal on {int(tail.fires_flat.sum())} of {len(tail)}: the Weave 2024 "
+             f"population is mostly the flat-rate baseline, not a price-aware fleet.")
+
+
 # ------------------------------------------------------------------------------------------ north star
 def northstar():
     header("The north star: finding the hidden fleet from meter readings alone",

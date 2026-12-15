@@ -747,6 +747,42 @@ def test_the_storenet_claims_match_the_artifact(findings, readme):
         assert claims[fam].max() == 0.0, f"{fam} must not be claimed on the StoreNet data"
 
 
+def test_the_flat_rate_family_claims_match_the_artifact(findings, readme):
+    """Step 29: the price-aware and flat-rate fleets land on separate families."""
+    arms = pd.read_csv(ROOT / "outputs" / "study_29_flat_rate_family" / "injection_arms.csv")
+    tail = pd.read_csv(ROOT / "outputs" / "study_29_flat_rate_family" / "real_tail.csv")
+
+    def arm(prefix):
+        return arms[arms.arm.str.startswith(prefix)].iloc[0]
+
+    # the price-aware fleet of 20 must land on the price-following families
+    target = arm("C")
+    assert target.claim_price_families > 15.0, \
+        f"the price-aware fleet must be found: {target.claim_price_families:.2f}"
+    assert target.claim_flat_rate_family == 0.0, \
+        "the price-aware fleet must not be claimed by the flat-rate family"
+
+    # the flat-rate fleet of 20 must land on the flat-rate family
+    base = arm("B")
+    assert base.claim_flat_rate_family > 5.0, \
+        f"the flat-rate fleet must be named: {base.claim_flat_rate_family:.2f}"
+    assert base.claim_price_families < 8.0, \
+        f"the flat-rate fleet must not be claimed as price-following: {base.claim_price_families:.2f}"
+
+    # the split gate: the price-following signal must not fire on the flat-rate fleet
+    assert base.signal_price_following < target.signal_price_following, \
+        "the price-following signal must separate the two fleets"
+
+    for text, name in ((findings, "findings"), (readme, "README")):
+        flat = text.replace("**", "").replace("\u2212", "-")
+        for v in ("67.9", "10.17", "21.10", "4.4"):
+            assert v in flat, f"the {name} must quote {v}"
+
+    # the real tail: the flat-rate family must claim something on the night chargers
+    assert tail.claim_flat_rate_family.max() > 1.0, \
+        "the flat-rate family must claim the real night chargers"
+
+
 def test_the_weave_detector_claims_match_the_artifact(findings, readme):
     """Step 28: the north star on real meters - precision, recall, the false-alarm rate."""
     arms = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "injection_arms.csv")

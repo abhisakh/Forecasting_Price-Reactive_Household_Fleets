@@ -7,6 +7,13 @@ staggered. The devices here follow documented rules of real home-energy software
                  is below a fixed limit the owner set (absolute, not relative to the day); in
                  normal operation the battery then covers the HOUSE LOAD whenever it can, so its
                  discharge follows the home's consumption, not the price.
+- flat_night     a home battery on a FLAT (night) tariff: it charges in a FIXED clock window
+                 every night - the tariff says night is cheap, so the price never enters the
+                 decision - and discharges to cover the house load. This is the behaviour the
+                 detector must NOT mistake for price-following: on the GB data of Oct-Dec 2024
+                 the night's cheapest hours and a fixed night window coincide on 68 % of days,
+                 so without this family in the library a flat-rate charger is fitted by the
+                 price-following curves.
 - optimizer      an EMHASS-style home optimiser: each day it buys in the cheapest quarter-hours
                  before 15:00 and covers the house load in the dearest quarter-hours after 15:00,
                  but only for pairs that still pay after losses and an assumed wear cost.
@@ -31,13 +38,20 @@ import pandas as pd
 from .data import TZ
 from .strategies import _run
 
+# The families the model can be shown. `flat_night` is OPT-IN: it is not part of the default
+# herd (so the German studies and their pinned numbers do not move), but the library can
+# include it, and a herd can be built from it.
 FOREIGN = ("evcc_battery", "optimizer", "ev_cheapest", "ev_continuous", "ev_limit")
+OPTIONAL = ("flat_night",)
 
 
 HERD_RANGES = {  # the herd's settings (Study D truth)
     "batt_limit": (40.0, 110.0), "wear": (10.0, 40.0), "cap": (8.0, 12.0), "pmax": (4.0, 6.0),
     "car_kw": ((3.7, 7.4, 11.0), (0.15, 0.25, 0.60)), "arrive": (16.5, 20.5), "depart": (5.5, 8.5),
     "car_limit": (50.0, 100.0), "need_kwh": 8.0, "plug_prob": 0.7,
+    # a flat/night tariff's off-peak window. GB's Economy 7 runs 23:00-07:00, so that is
+    # what a fixed-window charger does; it is NOT tuned to the data under test.
+    "night_hours": (23, 0, 1, 2, 3, 4, 5, 6),
 }
 
 
@@ -48,6 +62,9 @@ class ForeignConfig:
                                                    "ev_continuous": 0.1, "ev_limit": 0.1})
     seed: int = 7
     ranges: dict = field(default_factory=lambda: dict(HERD_RANGES))
+    # the market's local time. A family that follows a FIXED CLOCK (a night tariff) depends
+    # on it; the default keeps the German studies exactly as they were.
+    tz: str = TZ
 
 
 def _house_kw(home_kw: np.ndarray, n: int, rng) -> np.ndarray:
@@ -69,6 +86,10 @@ def _batteries(kind: str, price: np.ndarray, day: np.ndarray, hour: np.ndarray, 
     if kind == "evcc_battery":
         cheap = (price[:, None] + jit) < limit[None, :]
         return _run(cheap * pmax[None, :], ~cheap * house, cap, pmax, eta, 0.2)
+    if kind == "flat_night":
+        # a FIXED window every night: the tariff decides, the price does not
+        win = np.isin(hour, R.get("night_hours", (23, 0, 1, 2, 3, 4, 5)))
+        return _run(win[:, None] * pmax[None, :], ~win[:, None] * house, cap, pmax, eta, 0.2)
     # optimizer
     d_in = np.zeros((len(price), n))
     d_out = np.zeros((len(price), n))
@@ -172,22 +193,25 @@ def simulate_foreign(price: pd.Series, home_kw: pd.Series, cfg: ForeignConfig = 
     """Grid effect (MW) per behaviour and 'total'. home_kw: average real home load (kW, >= 0).
     causal=True only for forecast curves (cars plan the next morning without its prices)."""
     rng = np.random.default_rng(cfg.seed)
-    t_local = price.index.tz_convert(TZ)
+    t_local = price.index.tz_convert(cfg.tz)
     p = price.to_numpy()
     day = pd.factorize(t_local.normalize())[0]
     hour = np.asarray(t_local.hour)
     hk = home_kw.reindex(price.index).fillna(0.3).clip(lower=0).to_numpy()
     out = {}
-    for kind in FOREIGN:
+    # the optional families join only when the caller asks for them by naming them in the
+    # shares; the default herd (and every pinned German number) is unchanged
+    kinds = list(FOREIGN) + [k for k in OPTIONAL if k in cfg.shares]
+    for kind in kinds:
         n = int(round(cfg.n_devices * cfg.shares.get(kind, 0.0)))
         if n == 0:
             out[kind] = np.zeros(len(p))
             continue
-        if kind in ("evcc_battery", "optimizer"):
+        if kind in ("evcc_battery", "optimizer", "flat_night"):
             g = _batteries(kind, p, day, hour, hk, n, rng, cfg.ranges)
         else:
             g = _cars(kind, p, t_local, rng, n, cfg.ranges, causal=causal)
         out[kind] = g.sum(axis=1) / 1000.0
     df = pd.DataFrame(out, index=price.index)
-    df["total"] = df[list(FOREIGN)].sum(axis=1)
+    df["total"] = df[kinds].sum(axis=1)
     return df

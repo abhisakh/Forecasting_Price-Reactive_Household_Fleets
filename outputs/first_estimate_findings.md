@@ -1430,6 +1430,74 @@ the operating point is a choice, and it is stated rather than tuned away.
   portfolio size — Step 27's ladder applies: at 20 homes the normal forecast's residual is 38 % of
   the load, and that residual is what a false alarm is made of.
 
+## Step 29 – the flat-rate family: the baseline the detector must see through
+
+(`study_29_flat_rate_family.py`; Mac run 15 Dec 2026)
+
+The price curve against the charging curve, for the 40 real Weave 2024 feeders with the
+biggest price discount, says plainly that **none of them follow the price**: the correlation
+between the charging block's centroid and the day's cheapest-hours centroid is −0.016 for the
+ten the detector fires on and −0.092 for the thirty it does not, and every other price
+statistic is ≈ 0 for both groups. What separates the two groups is dilution — the ten that
+fire have 5–8 meters each, the block per home is 0.49 kW against 0.27, and the signal's
+correlation with the block per home is +0.563.
+
+So these 40 are **night chargers on a fixed window**, not price-aware batteries. That makes
+them the flat-rate baseline the project needs, at scale — and it exposes a hole in the
+method: the library had no family for it, so a fixed-window charger was fitted by the
+*price-following* curves. In GB in Oct–Dec 2024 the night's cheapest hours and a fixed night
+window coincide on **67.9 %** of days (the window takes 31 distinct shapes over 92 days), so
+the two are easy to confuse.
+
+**The family.** A battery on a flat/night tariff: it charges in a **fixed clock window every
+night** — GB's Economy 7 off-peak, 23:00–07:00, a real tariff and not a window fitted to
+the data — and discharges to cover the house load. The price never enters the decision, so
+the family is price-independent by construction. It is **opt-in** (`flat_rate=True`), so no
+pinned German number moves, and the market's timezone is now a parameter, because a family
+that follows a fixed clock depends on it (the committed Step 28 study built its library in
+Berlin time for a GB market; that is fixed here).
+
+**What it does to the injection test** (the same 254-meter Weave portfolio, 20 price-aware
+batteries, 20 flat-rate batteries, 10 EVs):
+
+| arm | the price-following families | the flat-rate family | the price-following signal | the flat-rate signal |
+|---|---|---|---|---|
+| A: real meters only | 1.38 | 0.00 | 0.0065 | 0.0000 |
+| B: + 20 flat-rate batteries | 4.38 | **10.17** | 0.0115 | **0.0273** |
+| C: + 20 price-aware batteries | **21.10** | 0.00 | **0.0494** | 0.0000 |
+| D: + both and the EVs | 34.22 | 10.27 | 0.0746 | 0.0274 |
+
+So the two classes land on **separate families**: the price-aware fleet on the price-following
+curves, the flat-rate fleet on the flat-rate curve, and neither family picks up the other's
+fleet. Recall on the price-aware batteries is unchanged (19.66 of 20 before the family
+existed, 21.10 after — the same fleet, with the EV families taking a little of it), and the
+flat-rate baseline is now claimed *as flat-rate* instead of being misattributed.
+
+**And the gate has to be split.** With the family in the library the *overall* herd signal
+rises on ordinary portfolios (4 of 600 above the threshold → 10 of 600), because a night
+charger now produces a non-zero fleet signal. But the **price-following** signal does not
+move (the median claim on the price-following families is 0.0240 in both). So the gate for
+"a price-aware fleet" must be measured on the price-following curves alone — the repo
+already had this split (Step 15's PRICE_FOLLOWING / PRICE_INDEPENDENT).
+
+Measured on the 600 ordinary residential portfolios, at the threshold they set (0.03863):
+
+| gate | fires on ordinary portfolios |
+|---|---|
+| the price-following signal | **4 of 600 (0.67 %)** — unchanged by the new family |
+| the flat-rate signal | 6 of 600 (1.00 %) |
+| the *overall* signal (what the old gate measured) | 10 of 600 (1.67 %) |
+
+and on the 40 real tail feeders the split says: the price-following signal fires on **5 of
+40**, the flat-rate signal on **16 of 40**, and the flat-rate family claims a median of
+0.25 devices (20.86 in total).
+
+**What this changes.** The project can now say *which kind* of charger it found, not just
+that something is there — which is the north star's "differentiation" half. And the Weave
+2024 population turns out to be mostly the flat-rate baseline: the honest reading of the
+2024 data is that GB household charging at scale is **not** price-aware.
+
+
 ## Open methodological points
 - Steps 1–5 use one strategy for all devices (maximum herding); Step 6 uses a four-strategy mix.
 - The virtual-battery model shares the simulator's strategy family; strategies outside that

@@ -1,0 +1,5 @@
+arm,claim_cheapest_n,claim_threshold,claim_staggered,claim_batt_fleet,claim_optimizer_fleet,claim_ev_cheapest_fleet,claim_ev_continuous_fleet,claim_ev_limit_fleet,claim_flat_rate_fleet,claim_price_families,claim_flat_rate_family,signal_price_following,signal_flat_rate
+A: real meters only (placebo),0.00000,0.00000,0.00000,0.00000,0.00000,0.26428,0.35258,0.76085,0.00000,1.37771,0.00000,0.00649,0.00000
+B: + flat-rate batteries (the baseline),0.00000,0.00000,0.00000,0.00000,0.00000,0.36111,3.22097,0.79426,10.16803,4.37634,10.16803,0.01149,0.02729
+C: + price-aware batteries (the target),19.65848,0.00000,0.00000,0.00000,0.00000,0.35611,0.32409,0.76534,0.00000,21.10402,0.00000,0.04944,0.00000
+D: + both fleets and the EVs,19.65922,0.00000,0.00000,0.00000,0.12066,10.44762,3.19226,0.79927,10.26875,34.21903,10.26875,0.07461,0.02739

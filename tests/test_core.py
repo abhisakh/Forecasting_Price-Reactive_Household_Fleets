@@ -232,6 +232,67 @@ def test_the_device_size_is_a_parameter_and_the_default_is_unchanged():
             f"{fam} is an EV charger, not a battery: the device size must not move it"
 
 
+def test_the_flat_rate_family_is_price_independent_and_opt_in():
+    """Step 29: a flat-rate charger follows the tariff's clock, not the price.
+
+    The family must be OPT-IN (so the pinned German numbers do not move) and must not
+    change its shape when the prices change - that is what makes it the baseline the
+    detector has to see through rather than a price-aware curve in disguise.
+    """
+    from fleetcast.foreign import FOREIGN, OPTIONAL, ForeignConfig, simulate_foreign
+    from fleetcast.library import build_fleet_library
+    market = synthetic_market(days=20)
+    idx = market.index
+    pv = pd.Series(0.0, index=idx)
+
+    # opt-in: the default herd and the default library are unchanged
+    assert "flat_night" not in FOREIGN, "the default herd must not change"
+    assert "flat_night" in OPTIONAL, "the family must be opt-in"
+    default_herd = simulate_foreign(market["da"], pd.Series(0.3, index=idx),
+                                    ForeignConfig(n_devices=8))
+    assert list(default_herd.columns) == list(FOREIGN) + ["total"]
+
+    base = build_fleet_library(market["da"], pv, n_per_family=8)
+    with_flat = build_fleet_library(market["da"], pv, n_per_family=8, flat_rate=True)
+    assert "flat_rate_fleet" in with_flat.columns
+    assert list(base.columns) == list(with_flat.columns)[:-1]
+    for c in base.columns:
+        assert np.array_equal(base[c].to_numpy(), with_flat[c].to_numpy()), \
+            f"{c} must not change when the flat-rate family is added"
+
+    # the flat-rate family must be the same curve whatever the prices are - a DIFFERENT
+    # price path (a different shape, not just a different level: `cheapest_n` ranks the
+    # slots and so is invariant to a constant shift)
+    other_market = synthetic_market(days=20, seed=3)
+    other = other_market["da"].reindex(idx)
+    a = build_fleet_library(market["da"], pv, n_per_family=8, flat_rate=True)["flat_rate_fleet"]
+    b = build_fleet_library(other, pv, n_per_family=8, flat_rate=True)["flat_rate_fleet"]
+    assert np.allclose(a.to_numpy(), b.to_numpy()), \
+        "the flat-rate family must not depend on the price"
+
+    # and the price-following families must depend on it
+    ca = build_fleet_library(market["da"], pv, n_per_family=8)["cheapest_n"]
+    cb = build_fleet_library(other, pv, n_per_family=8)["cheapest_n"]
+    assert not np.allclose(ca.to_numpy(), cb.to_numpy()), \
+        "the price-following families must depend on the price"
+
+
+def test_the_market_timezone_is_a_parameter():
+    """A family that follows a FIXED CLOCK depends on the market's local time."""
+    from fleetcast.foreign import ForeignConfig, simulate_foreign
+    market = synthetic_market(days=6)
+    idx = market.index
+    hk = pd.Series(0.3, index=idx)
+    berlin = simulate_foreign(market["da"], hk,
+                              ForeignConfig(n_devices=8, shares={"flat_night": 1.0},
+                                            tz="Europe/Berlin"))["flat_night"]
+    london = simulate_foreign(market["da"], hk,
+                              ForeignConfig(n_devices=8, shares={"flat_night": 1.0},
+                                            tz="Europe/London"))["flat_night"]
+    assert not np.allclose(berlin.to_numpy(), london.to_numpy()), \
+        "the fixed window must be placed in the market's own local time"
+
+
 def test_settings_library_has_no_lookahead():
     """Study E settings library: curves before a cut do not change when later prices are removed."""
     from fleetcast.improvements import build_settings_library

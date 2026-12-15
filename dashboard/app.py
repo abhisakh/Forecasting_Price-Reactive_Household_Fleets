@@ -42,6 +42,8 @@ PAGE_GROUPS = {
                 url_path="real-batteries"),
         st.Page(pc.weave_detector, title="Real meters: precision & recall", icon=":material/track_changes:",
                 url_path="weave-detector"),
+        st.Page(pc.flatrate, title="Price-aware or flat-rate?", icon=":material/price_check:",
+                url_path="flat-rate"),
         st.Page(pc.realcheck, title="Real-data check", icon=":material/query_stats:", url_path="real-data-check"),
         st.Page(pc.study_c, title="C: real feeders", icon=":material/home:", url_path="study-c"),
         st.Page(pc.study_d, title="D: foreign herd", icon=":material/groups:", url_path="study-d"),
