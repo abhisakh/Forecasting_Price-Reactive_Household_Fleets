@@ -287,9 +287,12 @@ def main() -> None:
         real_sig = real_sig[np.isfinite(real_sig)]
         real_max = float(real_sig.max())
         sweep_rows = []
-        for t in np.unique(np.round(np.concatenate([
-                np.linspace(0.0, real_max, 41),
-                [float(dsg.signal.quantile(0.99)), real_max]]), 6)):
+        # the grid is rounded for readability, but the two thresholds the gate actually
+        # uses are added UNROUNDED, so the sweep carries the same number as the gate
+        # metrics and a reader can compare them exactly.
+        grid = np.round(np.linspace(0.0, real_max, 41), 6)
+        exact = np.array([float(dsg.signal.quantile(0.99)), real_max])
+        for t in np.unique(np.concatenate([grid, exact])):
             if t < 0:
                 continue
             f = int((treat_sig > t).sum())

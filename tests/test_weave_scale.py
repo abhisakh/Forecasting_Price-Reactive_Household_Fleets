@@ -143,6 +143,31 @@ def test_the_artefact_reproduces_the_gate_day_counts():
         assert len(real) == int(row.real_days)
 
 
+def test_the_threshold_sweep_carries_the_gate_threshold():
+    """The sweep and the gate metrics are two views of one comparison, so they must
+    carry the SAME threshold number - not two roundings of it.
+
+    A reader comparing the two artefacts must be able to match the rows exactly; a
+    threshold that differs in its last digit makes the two look like they describe
+    different operating points."""
+    out = ROOT / "outputs" / "study_20_weave_detector"
+    gate = pd.read_csv(out / "gate_metrics.csv")
+    sweep = pd.read_csv(out / "threshold_sweep.csv")
+    assert len(sweep) > 30, f"the sweep must be a sweep, not a few rows: {len(sweep)}"
+    for _, row in gate.iterrows():
+        thr = float(row.threshold)
+        hit = sweep[np.isclose(sweep.threshold, thr, rtol=0, atol=1e-9)]
+        assert len(hit) == 1, \
+            f"the sweep must contain the threshold {thr!r} exactly once, found {len(hit)}"
+        s = hit.iloc[0]
+        assert int(s.treatment_days_fired) == int(row.treatment_days_fired), \
+            "the sweep and the gate must agree on the fired days"
+        assert int(s.false_alarm_days) == int(row.false_alarm_days), \
+            "the sweep and the gate must agree on the false-alarm days"
+        assert int(s.real_days) == int(row.real_days), \
+            "the sweep and the gate must agree on the denominator"
+
+
 def test_the_two_arms_of_a_gate_scale_together():
     """The threshold and the signal it is compared with must be on the SAME scale.
 
