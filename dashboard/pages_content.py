@@ -152,8 +152,11 @@ def flatrate():
 
     arms = D.csv("study_29_flat_rate_family/injection_arms.csv")
     tail = D.csv("study_29_flat_rate_family/real_tail.csv")
+    fa = D.csv("study_29_false_alarms/false_alarms.csv")
     if arms is None or tail is None:
         return _missing("study_29_flat_rate_family/injection_arms.csv")
+    if fa is None:
+        return _missing("study_29_false_alarms/false_alarms.csv")
 
     def arm(prefix):
         return arms[arms.arm.str.startswith(prefix)].iloc[0]
@@ -161,14 +164,25 @@ def flatrate():
     target = arm("C")
     base = arm("B")
 
+    # the false-alarm rate on the ordinary portfolios, from the artefact
+    gate = D.csv("study_20_weave_detector/gate_metrics.csv")
+    thr = float(gate[gate["quantile"] == 1.0].iloc[0].threshold) if gate is not None else None
+    n_fa = len(fa)
+    if thr is not None:
+        false_price = int((fa.signal_price_following > thr).sum()) / n_fa if n_fa else 0.0
+        false_flat = int((fa.signal_flat_rate > thr).sum()) / n_fa if n_fa else 0.0
+    else:
+        false_price = false_flat = 0.0
+    false_rate = false_price
+
     c = st.columns(4)
     kpi(c[0], "Price-aware fleet", f"{target.claim_price_families:.1f} / 20",
         "claimed on the price-following families", BLUE)
     kpi(c[1], "Flat-rate fleet", f"{base.claim_flat_rate_family:.1f} / 20",
         "claimed on the flat-rate family", GREY)
-    kpi(c[2], "Cross-claims", "0 / 10.17",
+    kpi(c[2], "Cross-claims", f"{target.claim_flat_rate_family:.2f} / {base.claim_flat_rate_family:.2f}",
         "neither family picks up the other's fleet", ORANGE)
-    kpi(c[3], "Price-following gate", "0.67 %",
+    kpi(c[3], "Price-following gate", f"{false_rate:.2%}",
         "false alarms on 600 ordinary portfolios", VIOLET)
 
     fig = go.Figure()
@@ -186,7 +200,7 @@ def flatrate():
 
     fig2 = go.Figure()
     fig2.add_trace(go.Bar(x=["the price-following gate", "the flat-rate gate"],
-                           y=[4 / 600, 6 / 600], marker=dict(color=[BLUE, GREY]),
+                           y=[false_price, false_flat], marker=dict(color=[BLUE, GREY]),
                            name="the false-alarm rate on 600 ordinary portfolios",
                            hovertemplate="%{x}: %{y:.2%}<extra>false alarms</extra>"))
     fig2.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0),
@@ -201,7 +215,8 @@ def flatrate():
              f"<b>{base.claim_flat_rate_family:.2f}</b> on the flat-rate family and "
              f"<b>{base.claim_price_families:.2f}</b> on the price-following ones. The gate has to "
              f"be <b>split</b> accordingly - the overall signal rises on ordinary portfolios "
-             f"(4 to 10 of 600 above threshold) while the price-following one does not move. "
+             f"({int(round(false_flat * n_fa))} of {n_fa} above threshold) while the "
+             f"price-following one does not move. "
              f"<b>What it means for the real tail.</b> On the 40 real night chargers the "
              f"price-following signal fires on {int(tail.fires_price.sum())} of {len(tail)} and the "
              f"flat-rate signal on {int(tail.fires_flat.sum())} of {len(tail)}: the Weave 2024 "

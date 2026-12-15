@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from fleetcast import improvements as imp  # noqa: E402
 from fleetcast import realstudy as rs  # noqa: E402
+from fleetcast import weave  # noqa: E402
 from fleetcast.library import build_fleet_library  # noqa: E402
 
 WEAVE = ROOT / "data" / "external" / "weave"
@@ -61,18 +62,9 @@ def load_price() -> pd.Series:
     return s[~s.index.duplicated(keep="last")].dropna()
 
 
-def slots_for_periods(s: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
-    """A settlement-period series on the 15-minute grid the German pipeline runs on.
-
-    The settlement period is labelled by its END: the period ending 01:30 covers
-    01:00-01:30, i.e. the two quarter-hours ending 01:15 and 01:30. So each value is
-    placed 15 minutes before its label and repeated over the slots it covers - nothing
-    is invented, which is the same treatment the German hourly day-ahead price gets."""
-    s = s.sort_index()
-    # the value moves to 15 minutes before its label (reindexing by a shifted index
-    # would align by label and return nothing)
-    shifted = pd.Series(s.to_numpy(), index=s.index - pd.Timedelta(minutes=15))
-    return shifted.reindex(index).ffill().bfill()
+# the settlement-period placement and the energy -> power conversion live in the
+# library (fleetcast.weave): the Weave readings are Wh per half hour, and the factor of
+# two between an energy and a mean power is what every device count depends on.
 
 
 def slots_for_price(px: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
@@ -82,7 +74,12 @@ def slots_for_price(px: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
 
 
 def solar_term(per_feeder: dict[str, pd.Series], index: pd.DatetimeIndex) -> pd.Series:
-    """The portfolio's solar term, from the meters' own midday depression."""
+    """The portfolio's solar term (MW), from the meters' own midday depression.
+
+    The dip is measured on the settlement periods, which are Wh per half hour, so it is
+    converted with the period's duration like every other Weave energy. The term's
+    absolute scale cancels in the fit (the PV feature is divided by the portfolio's own
+    peak, `pv_scale_mw`), so this is unit correctness, not a change of result."""
     total = np.zeros(len(index))
     for f, s in per_feeder.items():
         s = s.reindex(index).ffill().bfill()
@@ -100,7 +97,9 @@ def solar_term(per_feeder: dict[str, pd.Series], index: pd.DatetimeIndex) -> pd.
         if m.any():
             prof[m] = (np.median(evening) - v[m]) / dip
         total += np.clip(prof, 0, None) * dip
-    return pd.Series(total / 1e6, index=index)      # W -> MW
+    # the dip is Wh per half hour; the term is a POWER (MW), so it is converted with
+    # the settlement period's duration - see fleetcast.weave
+    return pd.Series(total / weave.SETTLEMENT_HOURS / 1e6, index=index)
 
 
 def flat_rate_profile(index: pd.DatetimeIndex, kw: float) -> pd.Series:
@@ -152,7 +151,7 @@ def main() -> None:
         # the feeders have gaps; sum them with skipna, or one gap makes the whole
         # portfolio NaN and the fit returns nothing
         raw = pd.concat(list(per_feeder.values()), axis=1).sum(axis=1, skipna=True)
-        y = slots_for_periods(raw, index) / 1e6
+        y = weave.settlement_mw(raw, index)
         pv = solar_term(per_feeder, index)
         # a portfolio is residential if no single feeder carries more than 60 % of its
         # load; a commercial substation breaks the detector's assumptions (and it did:
@@ -183,8 +182,11 @@ def main() -> None:
     res = pd.DataFrame(rows)
     res.to_csv(OUT / "portfolio_claims.csv", index=False, float_format="%.5f")
     if daily_rows:
+        # 10 decimals: the gate compares a signal against a threshold, and at 6 a signal
+        # that ties the threshold reads back as equal, so a reader recomputing the day
+        # counts from the artefact can land on a different answer than the study.
         pd.concat(daily_rows).to_csv(OUT / "portfolio_daily_signal.csv", index=False,
-                                      float_format="%.6f")
+                                      float_format="%.10f")
     print(f"\nsaved {OUT/'portfolio_claims.csv'}")
 
     # ---------------------------------------------------------------- the injection test
@@ -196,7 +198,7 @@ def main() -> None:
             "total_consumption_active_import"].astype(float)
         per_feeder[f] = s
     raw = pd.concat(list(per_feeder.values()), axis=1).sum(axis=1, skipna=True)
-    y = slots_for_periods(raw, index) / 1e6
+    y = weave.settlement_mw(raw, index)
     pv = solar_term(per_feeder, index)
 
     # the two fleets: price-aware batteries (the library's cheapest-N curve, so they
@@ -237,7 +239,7 @@ def main() -> None:
     for label, s in arm_sigs.items():
         pd.DataFrame({"day": np.unique(rs._day_codes(index)),
                       "signal": np.asarray(s)}).to_csv(
-            OUT / ("arm_signal_" + label[0] + ".csv"), index=False, float_format="%.6f")
+            OUT / ("arm_signal_" + label[0] + ".csv"), index=False, float_format="%.10f")
 
     # ----------------------------------------------------------------- the gate metrics
     # The threshold comes from the real portfolios alone (the placebo arms): the
@@ -253,9 +255,12 @@ def main() -> None:
             treat_sig = treat_sig[np.isfinite(treat_sig)]
             fired = int((treat_sig > thr).sum())
             n_treat = int(len(treat_sig))
-            # the false alarms: the real portfolios' days above the same threshold
+            # the false alarms: the real portfolios' days above the same threshold. The
+            # denominator is the SCORED days only: the warm-up days have no signal yet
+            # (the fit has no training window), so counting them as if they had been
+            # scored and not fired would understate the false-alarm rate.
             fa = int((dsg.signal > thr).sum())
-            n_real = int(len(dsg))
+            n_real = int(dsg.signal.notna().sum())
             prec = 1 - fa / (fa + fired) if (fa + fired) else float("nan")
             rec = fired / n_treat if n_treat else float("nan")
             f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) else float("nan")
@@ -267,7 +272,37 @@ def main() -> None:
                   f"the treatment arm fires on {fired}/{n_treat} days, "
                   f"the real portfolios fire on {fa}/{n_real} days "
                   f"-> precision {prec:.3f}, recall {rec:.3f}, F1 {f1:.3f}")
-        pd.DataFrame(thr_rows).to_csv(OUT / "gate_metrics.csv", index=False, float_format="%.5f")
+        # 10 decimals, for the same reason as the signals: the threshold is a SIGNAL and
+        # the day counts are decided against it
+        pd.DataFrame(thr_rows).to_csv(OUT / "gate_metrics.csv", index=False, float_format="%.10f")
+
+        # the same gate as a sweep over thresholds, so the operating point can be read off
+        # rather than tuned: every threshold, how many of the fleet's days it fires on, and
+        # how many of the ordinary portfolios' days it fires on by mistake
+        treat_sig = np.asarray(arm_sigs["D: + both battery fleets and EVs"])
+        treat_sig = treat_sig[np.isfinite(treat_sig)]
+        # the warm-up days have no signal yet, so they are NaN and must be dropped
+        # BEFORE any max: a NaN in the array makes the whole sweep NaN.
+        real_sig = dsg.signal.to_numpy()
+        real_sig = real_sig[np.isfinite(real_sig)]
+        real_max = float(real_sig.max())
+        sweep_rows = []
+        for t in np.unique(np.round(np.concatenate([
+                np.linspace(0.0, real_max, 41),
+                [float(dsg.signal.quantile(0.99)), real_max]]), 6)):
+            if t < 0:
+                continue
+            f = int((treat_sig > t).sum())
+            a = int((real_sig > t).sum())
+            prec = 1 - a / (a + f) if (a + f) else float("nan")
+            rec = f / len(treat_sig) if len(treat_sig) else float("nan")
+            sweep_rows.append({"threshold": float(t), "treatment_days_fired": f,
+                               "treatment_days": int(len(treat_sig)),
+                               "false_alarm_days": a, "real_days": int(len(real_sig)),
+                               "precision": prec, "recall": rec,
+                               "f1": (2 * prec * rec / (prec + rec)) if (prec + rec) else float("nan")})
+        pd.DataFrame(sweep_rows).to_csv(OUT / "threshold_sweep.csv", index=False,
+                                         float_format="%.10f")
 
     print(f"\nsaved {OUT/'injection_arms.csv'} and {OUT/'gate_metrics.csv'}")
 

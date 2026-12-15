@@ -1386,33 +1386,50 @@ The four arms, all on the same real portfolio (254 meters):
 
 | class | really there | the model found | on which family |
 |---|---|---|---|
-| **price-aware batteries** | 20 | **19.5** | the price-aware family (`cheapest_n`) |
-| **flat-rate batteries** | 20 | **0.2** | no battery family at all (the price-aware family: exactly 0) |
-| **EV chargers** | 10 | **10.6** | the EV family (`ev_cheapest_fleet`) |
+| **price-aware batteries** | 20 | **19.0** | the price-aware family (`cheapest_n`) |
+| **flat-rate batteries** | 20 | **0.3** | no battery family at all (the price-aware family: exactly 0) |
+| **EV chargers** | 10 | **11.1** | the EV family (`ev_cheapest_fleet`) |
 
-So **recall on the price-aware batteries is 97.5 %**, the flat-rate baseline is **not claimed**
-(0.2 devices out of 20 injected; the price-aware family exactly 0), and the vehicle class is
+So **recall on the price-aware batteries is 95.1 %**, the flat-rate baseline is **not claimed**
+(0.3 devices out of 20 injected; the price-aware family exactly 0), and the vehicle class is
 separated cleanly — the same "count them separately" answer the north star
 asked for. The figure is `outputs/study_20_weave_detector/weave_detector.png`.
 
 ### The false-alarm rate, and the gate
 
 Over the **65 real residential portfolios** the model's claimed fleet is small: the median portfolio
-claims **0.3 devices** and the largest claims **2.3** — the counts are not zero, and one
+claims **0.8 devices** and the largest claims **4.6** — the counts are not zero, and one
 non-residential substation (a single feeder carrying 99 % of its load) produced 2,709 phantom
 devices, which is why the residentiality filter exists.
 
-The **gate** is the supplier's real decision, and it separates cleanly. Taking the threshold from
-the real portfolios alone (the largest daily signal any of them produced: 0.0386 kW per home):
+The **gate** is the supplier's real decision. Taking the threshold from the real portfolios alone
+(the largest daily signal any of them produced: 0.0773 kW per home). The denominator is the
+**4,160 scored days** — the 29 warm-up days per portfolio have no signal yet (the fit has no
+training window), so they were never scored and are not counted as non-firing days:
 
 | | days | fired | false alarms |
 |---|---|---|---|
-| the portfolio with the fleet (arm D) | 64 | **64** | – |
-| the 65 real portfolios | 6,045 | 0 | **0** |
+| the portfolio with the fleet (arm D) | 64 | **21** | – |
+| the 65 real portfolios | 4,160 | 0 | **0** |
 
-**precision 1.000, recall 1.000, F1 1.000** at that operating point. One notch looser (the 99th
-percentile of the real portfolios, 0.0258) it becomes precision 0.604, recall 1.000, F1 0.753 — so
-the operating point is a choice, and it is stated rather than tuned away.
+**precision 1.000, recall 0.328, F1 0.494** at that operating point: no ordinary portfolio ever
+fires, but the fleet's portfolio clears the threshold on only a third of its days. One notch
+looser (the 99th percentile of the real portfolios, 0.0516) it becomes precision 0.604,
+recall 1.000, F1 0.753 — so the operating point is a choice, and it is stated rather than tuned
+away.
+
+**A correction to this table.** The first version of it read *precision 1.000, recall 1.000,
+F1 1.000*, and that number was an artefact of a unit error, not a property of the method. The
+Weave settlement periods are Wh per **half hour**, and the pipeline's `y` is a **power**, so the
+energy has to be divided by the period's duration; the code divided by 1e6 and stopped, which
+left every real `y` at **half** its true power. The threshold comes from the real portfolios, whose
+signal is built from their own meters, so it halved with them (0.0386 → 0.0773); the *treatment*
+arm's signal is set by the **injected** fleet, which was already at the true scale, so it barely
+moved. The old table therefore compared a half-scale threshold against a full-scale treatment
+signal. Corrected, the two arms are finally on the same footing, and the separation is real but
+much less comfortable than the old headline claimed: on the 40 real night chargers the
+price-following signal fires on 5 of 40 and the flat-rate signal on 16 of 40 — the same counts as
+before, because a signal and a threshold measured on the same population scale together.
 
 ### What this does and does not establish
 
@@ -1462,16 +1479,21 @@ batteries, 20 flat-rate batteries, 10 EVs):
 
 | arm | the price-following families | the flat-rate family | the price-following signal | the flat-rate signal |
 |---|---|---|---|---|
-| A: real meters only | 1.38 | 0.00 | 0.0065 | 0.0000 |
-| B: + 20 flat-rate batteries | 4.38 | **10.17** | 0.0115 | **0.0273** |
-| C: + 20 price-aware batteries | **21.10** | 0.00 | **0.0494** | 0.0000 |
-| D: + both and the EVs | 34.22 | 10.27 | 0.0746 | 0.0274 |
+| A: real meters only | 2.76 | 0.00 | 0.0130 | 0.0000 |
+| B: + 20 flat-rate batteries | 5.67 | **7.13** | 0.0173 | **0.0253** |
+| C: + 20 price-aware batteries | **22.21** | 0.00 | **0.0542** | 0.0000 |
+| D: + both and the EVs | 35.23 | 7.28 | 0.0798 | 0.0255 |
 
 So the two classes land on **separate families**: the price-aware fleet on the price-following
 curves, the flat-rate fleet on the flat-rate curve, and neither family picks up the other's
-fleet. Recall on the price-aware batteries is unchanged (19.66 of 20 before the family
-existed, 21.10 after — the same fleet, with the EV families taking a little of it), and the
+fleet. Recall on the price-aware batteries is unchanged (19.32 of 20 before the family
+existed, 22.21 after — the same fleet, with the EV families taking a little of it), and the
 flat-rate baseline is now claimed *as flat-rate* instead of being misattributed.
+
+(The counts here are on the **corrected** scale of Step 28's correction: the `y` is the meters'
+true power, so the fitted herd is twice the device count it used to be, and every signal is
+twice as large. The threshold is now **read** from Step 28's artefact rather than typed, so it
+can never again be compared against a signal from a different scale.)
 
 **And the gate has to be split.** With the family in the library the *overall* herd signal
 rises on ordinary portfolios (4 of 600 above the threshold → 10 of 600), because a night
@@ -1480,7 +1502,7 @@ move (the median claim on the price-following families is 0.0240 in both). So th
 "a price-aware fleet" must be measured on the price-following curves alone — the repo
 already had this split (Step 15's PRICE_FOLLOWING / PRICE_INDEPENDENT).
 
-Measured on the 600 ordinary residential portfolios, at the threshold they set (0.03863):
+Measured on the 600 ordinary residential portfolios, at the threshold they set (0.07725):
 
 | gate | fires on ordinary portfolios |
 |---|---|
@@ -1488,9 +1510,14 @@ Measured on the 600 ordinary residential portfolios, at the threshold they set (
 | the flat-rate signal | 6 of 600 (1.00 %) |
 | the *overall* signal (what the old gate measured) | 10 of 600 (1.67 %) |
 
+(These three counts are **invariant** to the scale correction: the threshold comes from the
+real portfolios and the 600 portfolios' signals are both built from their own meters, so
+both double together and the comparison does not move. The sweep is now a committed script,
+`study_29_false_alarms.py`, and it reads the threshold from Step 28's artefact.)
+
 and on the 40 real tail feeders the split says: the price-following signal fires on **5 of
 40**, the flat-rate signal on **16 of 40**, and the flat-rate family claims a median of
-0.25 devices (20.86 in total).
+0.49 devices (41.72 in total).
 
 **What this changes.** The project can now say *which kind* of charger it found, not just
 that something is there — which is the north star's "differentiation" half. And the Weave

@@ -31,11 +31,31 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import study_20_weave_detector as S            # noqa: E402
 from fleetcast import improvements as imp        # noqa: E402
 from fleetcast import realstudy as rs          # noqa: E402
+from fleetcast import weave                     # noqa: E402
 from fleetcast.library import build_fleet_library  # noqa: E402
 
 OUT = ROOT / "outputs" / "study_29_flat_rate_family"
 WEAVE = ROOT / "data" / "external" / "weave"
-THR = 0.03863          # the threshold the 600 ordinary portfolios set (Step 28)
+GATE = ROOT / "outputs" / "study_20_weave_detector" / "gate_metrics.csv"
+
+
+def gate_threshold() -> float:
+    """The threshold Step 28 set, read from its artefact.
+
+    The threshold is a signal in kW per home, so it moves with the scale of the y it was
+    measured on. It is therefore READ, never typed: a typed threshold is a second source
+    of truth that goes stale the moment the pipeline's scale changes, and a stale
+    threshold silently compares signals from two different scales."""
+    if not GATE.exists():
+        raise FileNotFoundError(
+            f"{GATE} is missing - run scripts/study_20_weave_detector.py first: this "
+            f"study reads the threshold Step 28 set rather than carrying its own copy.")
+    g = pd.read_csv(GATE)
+    # "quantile" is a DataFrame METHOD, so the column is read by its label
+    strict = g[g["quantile"].astype(float) == 1.0]
+    if not len(strict):
+        raise ValueError(f"{GATE} has no strict (100 % quantile) threshold row")
+    return float(strict["threshold"].iloc[0])
 
 
 def split_signal(y, lib, homes, W):
@@ -65,6 +85,8 @@ def split_signal(y, lib, homes, W):
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     px = S.load_price()
+    THR = gate_threshold()
+    print(f"the Step 28 threshold (read from {GATE.name}): {THR:.5f}")
     per = pd.read_csv("/Users/abhisakhsarma/.hermes/cache/scratch/weave_2024_per_feeder.csv",
                       index_col=0)
     tail_ids = list(per.head(40).index)
@@ -106,7 +128,7 @@ def main() -> None:
         pf[f] = series[series.lv_feeder_unique_id == f].set_index("ts")[
             "total_consumption_active_import"].astype(float)
     raw = pd.concat(list(pf.values()), axis=1).sum(axis=1, skipna=True)
-    y0 = S.slots_for_periods(raw, index) / 1e6
+    y0 = weave.settlement_mw(raw, index)
     pv0 = S.solar_term(pf, index)
     lib_p = build_fleet_library(price15, pd.Series(0.0, index=index),
                                 cap_kwh=S.BATTERY_KWH, pmax_kw=S.BATTERY_KW, tz="Europe/London")
@@ -145,7 +167,7 @@ def main() -> None:
             continue
         p1 = {f: sub.set_index("ts").total_consumption_active_import.astype(float)}
         raw = pd.concat(list(p1.values()), axis=1).sum(axis=1, skipna=True)
-        y = S.slots_for_periods(raw, index) / 1e6
+        y = weave.settlement_mw(raw, index)
         pvv = S.solar_term(p1, index)
         claimed, sp, sf = fit(y, pvv, int(per.loc[f, "devices"]) if f in per.index else 1)
         trows.append({"feeder": f,

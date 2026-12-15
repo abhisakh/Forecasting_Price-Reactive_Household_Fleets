@@ -803,7 +803,12 @@ def test_the_flat_rate_family_claims_match_the_artifact(findings, readme):
 
     for text, name in ((findings, "findings"), (readme, "README")):
         flat = text.replace("**", "").replace("\u2212", "-")
-        for v in ("67.9", "10.17", "21.10", "4.4"):
+        # the coincidence rate (a price/calendar quantity, unchanged by the y scale)
+        assert "67.9" in flat, f"the {name} must quote 67.9"
+        # the family claims, derived from the artefact rather than typed
+        for v in (f"{target.claim_price_families:.2f}",
+                  f"{base.claim_flat_rate_family:.2f}",
+                  f"{base.claim_price_families:.2f}"):
             assert v in flat, f"the {name} must quote {v}"
 
     # the real tail: the flat-rate family must claim something on the night chargers
@@ -833,19 +838,54 @@ def test_the_weave_detector_claims_match_the_artifact(findings, readme):
     ev = claim("D", "ev_cheapest_fleet")
     assert 7.0 <= ev <= 13.0, f"the EV fleet must be recovered: {ev}"
 
-    # the gate: at the threshold taken from the real portfolios alone there are no
-    # false-alarm days, and every day of the portfolio with a fleet fires
+    # The gate: at the threshold taken from the real portfolios alone there are no
+    # false-alarm days. The claim is a CONJUNCTION - no false alarms AND the fleet's days
+    # fire - so both halves are asserted. The corrected scale moved the fleet's days:
+    # the threshold comes from the real portfolios (their signal scales with their own
+    # meters) while the treatment's signal is set by the injected fleet, so the strict
+    # operating point no longer fires on every day of the fleet's portfolio.
     strict = gate[gate["quantile"] == 1.0].iloc[0]
     assert strict.false_alarm_days == 0, "the real portfolios must not fire at the threshold"
-    assert strict.treatment_days_fired == strict.treatment_days, "the fleet's days must all fire"
-    assert strict.precision == 1.0 and strict.recall == 1.0 and strict.f1 == 1.0
+    assert strict.precision == 1.0, "no false alarms means precision 1.0"
+    assert 0.0 < strict.recall < 1.0, \
+        f"the fleet's days must fire at least sometimes and not always: {strict.recall}"
+    assert strict.f1 > 0.0
+
+    # one notch looser, the fleet's portfolio fires on every day
+    loose = gate[gate["quantile"] == 0.99].iloc[0]
+    assert loose.treatment_days_fired == loose.treatment_days, \
+        "at the 99th percentile the fleet's days must all fire"
+    assert loose.recall == 1.0 and loose.f1 > 0.7
+
+    # the two arms must be on the SAME scale: the threshold has to be a real portfolio's
+    # signal, not a number carried over from another scale
+    daily = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "portfolio_daily_signal.csv")
+    # the artefact stores 5 decimals, so the comparison is at that precision
+    assert abs(float(strict.threshold) - float(daily.signal.max())) < 1e-5, \
+        "the strict threshold must be the real portfolios' own maximum signal"
+    arm = pd.read_csv(ROOT / "outputs" / "study_20_weave_detector" / "arm_signal_D.csv")
+    assert float(arm.signal.max()) > float(strict.threshold), \
+        "the fleet's portfolio must reach the threshold at least once"
+
+    # the threshold the study 29 quotes must be this one, read not typed
+    tail = pd.read_csv(ROOT / "outputs" / "study_29_flat_rate_family" / "real_tail.csv")
+    assert bool(tail.fires_price.any()), "the tail's price-following signal must fire somewhere"
 
     for text, name in ((findings, "findings"), (readme, "README")):
         flat = text.replace("**", "").replace("\u2212", "-")
         assert f"{price_aware:.1f}" in flat, f"the {name} must quote the price-aware claim {price_aware:.1f}"
         assert f"{ev:.1f}" in flat, f"the {name} must quote the EV claim {ev:.1f}"
-        for v in ("97.5", "1.000", "6,045"):
-            assert v in flat, f"the {name} must quote {v}"
+        # the recall of the injected fleet, derived from the artefact rather than typed.
+        # A document writes "95.1 %" and the format gives "95.1%", so the SPACE is
+        # normalised on BOTH sides and the value is asserted separately.
+        assert f"{price_aware / 20:.1%}".replace("%", " %") in flat or \
+            f"{price_aware / 20:.1%}" in flat, \
+            f"the {name} must quote the recall {price_aware / 20:.1%}"
+        # the gate's metrics, derived from the artefact
+        assert f"{strict.precision:.3f}" in flat, f"the {name} must quote the precision"
+        assert f"{strict.recall:.3f}" in flat, f"the {name} must quote the recall"
+        assert f"{strict.f1:.3f}" in flat, f"the {name} must quote the F1"
+        assert f"{int(strict.real_days):,}" in flat, f"the {name} must quote the real days"
 
     # the counts on the real portfolios stay small
     assert port.claim_total.max() < 5.0, "a real portfolio must not claim a fleet"
