@@ -96,8 +96,11 @@ def main() -> None:
     series = pd.read_csv(WEAVE / "series.csv")
     series["ts"] = pd.to_datetime(series.data_collection_log_timestamp, utc=True)
     series = series[(series.ts >= "2024-10-01") & (series.ts < "2025-01-01")].copy()
-    # the uint32-overflow markers are not physical readings; no LV feeder draws 20 MW
-    series = series[series.total_consumption_active_import <= 1e7]
+    # the non-physical readings: a uint32 counter that wrapped reads 4.29e9 Wh for a
+    # half hour. The bound is 1e6 Wh - the median reading is 4.6e3 Wh and the 99.99th
+    # percentile is 4.2e4, so 1e6 is ~20x the largest real reading and far below the
+    # physical maximum (a 20 MW LV feeder over a half hour would read 3.6e7).
+    series = series[series.total_consumption_active_import <= 1e6]
     index = pd.date_range(series.ts.min().floor("h"), series.ts.max().ceil("h"),
                           freq="15min", tz="UTC")
     price15 = S.slots_for_price(px, index)

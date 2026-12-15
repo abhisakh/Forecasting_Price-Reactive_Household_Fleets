@@ -135,6 +135,22 @@ def main() -> None:
         ch = ch[(ts >= lo) & (ts < hi)]
         if not len(ch):
             continue
+        # The non-physical readings: a uint32 counter that wrapped reads 4.29e9 Wh
+        # for a half hour, and a few readings sit just below that. The bound is
+        # 1e6 Wh - the median reading is 4.6e3 Wh and the 99.99th percentile is
+        # 4.2e4, so 1e6 is ~20x the largest real reading and still far below the
+        # physical maximum (a 20 MW LV feeder over a half hour would read 3.6e7).
+        # Anything above it is an instrument artefact, not a load. Without this
+        # filter the portfolio claims hundreds of thousands of devices, and the
+        # false-alarm RATE then looks plausible while being meaningless. (Step 28
+        # does not need the filter: its residentiality rule skips the affected
+        # substations, because the artefact lands on the one feeder that carries
+        # the whole load.) The filter is applied BEFORE the timestamp column is
+        # assigned, so the two have the same length.
+        ch = ch[ch.total_consumption_active_import <= 1e6]
+        if not len(ch):
+            continue
+        ts = pd.to_datetime(ch.data_collection_log_timestamp, utc=True)
         ch = ch.assign(ts=ts.to_numpy())
         for fid, sub in ch.groupby("lv_feeder_unique_id"):
             store.setdefault(fid, []).append(
@@ -175,7 +191,20 @@ def main() -> None:
         rows.append(row)
     res = pd.DataFrame(rows)
     res["price_families"] = sum(res[f"claim_{c}"] for c in S.BATTERY_FAMILIES)
+    res["claim_total"] = sum(res[f"claim_{c}"] for c in lib.columns)
     res.to_csv(OUT / "false_alarms.csv", index=False, float_format="%.5f")
+
+    # a guard, not a cosmetic check: an unfiltered data artefact produces claims of
+    # hundreds of thousands of devices, and the FALSE-ALARM RATE then looks plausible
+    # while being meaningless. A portfolio claiming more devices than it has meters is
+    # physically impossible, so the study stops rather than writing the artefact.
+    impossible = res[res.claim_total > res.meters]
+    if len(impossible):
+        raise ValueError(
+            f"{len(impossible)} portfolios claim more devices than they have meters "
+            f"({impossible.claim_total.max():.1f} devices on "
+            f"{int(impossible.meters.max())} meters). That is a data artefact, not a "
+            f"result - check the series filter (the non-physical readings) before the fit.")
 
     fires = int((res.signal > thr).sum())
     fires_price = int((res.signal_price_following > thr).sum())

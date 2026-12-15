@@ -91,7 +91,13 @@ def test_the_weave_y_scale_agrees_with_the_daily_aggregate():
         dd = daily[daily.lv_feeder_unique_id == fid]
         if not len(dd):
             continue
-        ratio = float(day_wh.median()) / float(dd.total.median())
+        # the accumulator carries the same uint32-overflow markers as the series
+        # (a minority of feeders), so the reference is taken over its CLEAN days: a
+        # contaminated day would make the reference wrong and the ratio meaningless.
+        clean = dd[dd.total <= 1e8]
+        if not len(clean):
+            continue
+        ratio = float(day_wh.median()) / float(clean.total.median())
         assert abs(ratio - 1.0) < 0.02, \
             f"{fid}: the y must carry the meters' real energy, got a ratio of {ratio:.4f}"
         checked += 1
@@ -141,6 +147,30 @@ def test_the_artefact_reproduces_the_gate_day_counts():
             f"the artefact must reproduce the {int(row.false_alarm_days)} false-alarm days, " \
             f"got {fa} at the threshold {thr}"
         assert len(real) == int(row.real_days)
+
+
+def test_no_portfolio_claims_more_devices_than_it_has_meters():
+    """A portfolio cannot claim more devices than it has meters.
+
+    This is the guard against a data artefact reaching the fit: the Weave series carry
+    uint32-overflow markers (readings above 10 million Wh for a half hour - no LV feeder
+    draws 20 MW), and without a filter on them the fit claims hundreds of thousands of
+    devices. The false-alarm RATE then looks plausible while being meaningless.
+    """
+    out = ROOT / "outputs" / "study_29_false_alarms" / "false_alarms.csv"
+    if not out.exists():
+        pytest.skip("the false-alarm sweep has not been run here")
+    fa = pd.read_csv(out)
+    assert len(fa) >= 100, f"the sweep must cover the population: {len(fa)}"
+    # the total claim must be in the artefact: a sweep that wrote the per-family claims
+    # without the total would make this check vacuous
+    assert "claim_total" in fa.columns, \
+        f"the artefact must carry the total claim: {list(fa.columns)}"
+    impossible = fa[fa.claim_total > fa.meters]
+    assert not len(impossible), \
+        f"{len(impossible)} portfolios claim more devices than they have meters " \
+        f"(the worst: {impossible.claim_total.max():.1f} on " \
+        f"{int(impossible.meters.max())} meters) - a data artefact reached the fit"
 
 
 def test_the_threshold_sweep_carries_the_gate_threshold():

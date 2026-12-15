@@ -1431,6 +1431,31 @@ much less comfortable than the old headline claimed: on the 40 real night charge
 price-following signal fires on 5 of 40 and the flat-rate signal on 16 of 40 — the same counts as
 before, because a signal and a threshold measured on the same population scale together.
 
+**Two more defects found while verifying that table.**
+
+*The gate's denominator counted days that were never scored.* The signal is NaN on the 29
+warm-up days per portfolio (the fit has no training window yet), so those days cannot be
+false alarms; counting them as if they had been scored and not fired understated the rate. The
+denominator is the **4,160 scored days**, and the false-alarm rate at the 99th percentile is
+**1.01 %** of them, not 0.69 % of 6,045. Precision, recall and F1 are unchanged — the numerators
+are — only the quoted day count and the rate move.
+
+*The Weave series carry non-physical readings.* A uint32 counter that wrapped reads 4.29e9 Wh
+for a half hour, and three readings sit just below that. Where they reach a fit, the portfolio
+claims hundreds of thousands of devices, and the resulting false-alarm rate looks entirely
+plausible while being meaningless. The bound that catches it is physical rather than
+statistical — **a portfolio cannot claim more devices than it has meters** — and the
+600-portfolio sweep now checks it and raises rather than writing the artefact. The readings are
+identified by a bound of **1e6 Wh**: the median half-hourly reading is 4.6e3 Wh and the 99.99th
+percentile is 4.2e4, so 1e6 is ~20× the largest real reading and far below the physical maximum
+(a 20 MW LV feeder over a half hour would read 3.6e7). Measured reach: 1,463 readings on 149
+feeders (0.011 % of the series) and 6,817 of the population's 124,305 feeders. Step 28 does not
+need the filter, because its residentiality rule skips the affected substations (the artefact
+lands on the one feeder that carries the whole load); Step 29's 40 tail feeders are clean; and
+Step 30's headline is unaffected — with the 9 contaminated feeders in its 599 removed, the
+tail's median timing correlation is still −0.093, the null's −0.050, and the tail's maximum
+still below the null's 99th percentile.
+
 ### What this does and does not establish
 
 - **It does establish** that the method's core claim holds on real meters in a real market: a
