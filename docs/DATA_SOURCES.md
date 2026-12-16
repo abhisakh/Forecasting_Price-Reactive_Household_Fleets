@@ -10,7 +10,7 @@ docs and committed outputs, not the data.
 
 | Dataset | Licence | Attribution required |
 |---|---|---|
-| **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level | **CC-BY-4.0** (derived feeds published as CC-BY-4.0; source data from the DNOs' own open-data portals) | Yes — "Weave, Centre for AI and Climate + CEIMIA", <https://weave.energy> |
+| **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level | The Weave **pipeline code** is MIT; the **data** are the DNOs' own published aggregated smart-meter files, redistributed by Weave under the source DNOs' open-data terms (NGED: "NGED Shared Data Licence"; SSEN: the DNO's open-data portal terms), with a published 5+ MPAN aggregation floor under Ofgem licence conditions 10.A4/10A.5 | Yes — "Weave, Centre for AI and Climate + CEIMIA", <https://weave.energy>, and the source DNO (SSEN Distribution / National Grid Electricity Distribution) |
 | **FeederBW** (Netze BW + KIT, Zenodo 19550073) | **CC BY 4.0** | Yes — cite the Zenodo record |
 | **StoreNet** (Dingle, Ireland, Figshare collection 6829134) | **CC-BY** | Yes — cite the Figshare collection |
 | **EKZ / ETH Zurich** (Zenodo record 21398769) | Zenodo record terms | Yes — cite the Zenodo record |
@@ -21,9 +21,14 @@ docs and committed outputs, not the data.
 
 Weave is the north-star dataset (Step 19 onwards). Its raw downloads are not tracked
 (`data/external/`); the derived evidence under `outputs/study_19_weave_dynamic_tariff/` and
-`outputs/study_20_weave_detector/` **is** tracked and therefore inherits the **CC-BY-4.0**
+`outputs/study_20_weave_detector/` **is** tracked and therefore inherits the source DNOs'
 attribution duty. The aggregates are per-feeder and per-settlement-period counts and energies
 from publicly published feeder data, with no household-level identifiers.
+
+On privacy: the DNO data is published by the network operators under a **5+ MPAN** aggregation
+floor, and the smallest portfolio in `outputs/study_20_weave_detector/portfolios.csv` aggregates
+**16 meters**. Nothing below the feeder's own published aggregate is derived or published, so
+there is no re-identification path from the committed outputs.
 
 ## Decision (10 Dec 2026)
 Use **FeederBW** as the real-data base for Study C. Only recent data (2023 or later) is

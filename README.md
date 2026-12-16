@@ -14,6 +14,10 @@ data and added to its normal forecast.
 
 DSR capstone, Nov 2026 – Jan 2027.
 
+[![tests](https://github.com/abhisakh/Forecasting_Price-Reactive_Household_Fleets/actions/workflows/tests.yml/badge.svg)](https://github.com/abhisakh/Forecasting_Price-Reactive_Household_Fleets/actions/workflows/tests.yml)
+**Abhisakh Sarma** — [LinkedIn](https://www.linkedin.com/in/dr-abhisakh-sarma/) ·
+[GitHub](https://github.com/abhisakh) · abhisakh@gmail.com · +49 173 98 09006
+
 > **Licence: all rights reserved.** This repository is not open source. You may read it, cite
 > it, link to it and run it locally to evaluate it. You may not copy, adapt, redistribute or
 > build on any part of it, in your own work, a product or a client project, without my written
@@ -217,18 +221,35 @@ hybrids need scikit-learn; the FeederBW conversion needs pyarrow (`pip install -
 | `feederbw/feeder_metadata.csv` | FeederBW (Netze BW + KIT), metadata of 200 low-voltage feeders | Apr 2023 – Mar 2025 |
 | `feederbw/feeder_measurement_data_041-080/` | FeederBW, 1-min feeder measurements, feeders 41–80 (parquet) | Apr 2023 – Mar 2025 |
 | `feederbw/feeders_15min_kW.csv`, `weather_hourly.csv` | made by `scripts/feederbw_prepare.py` | Apr 2023 – Mar 2025 |
-| `weave/` (monthly feeder parquet) | **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level, CC-BY-4.0 | Oct – Dec 2024 |
+| `weave/` (monthly feeder parquet) | **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level | Oct – Dec 2024 |
 
 Downloaded via the SMARD chart-data JSON (filters 4169, 410, 411, 4067, 123, 1225, 3791, 4068, 125)
 and the netztransparenz CSV export. Real household data: see `docs/DATA_SOURCES.md`. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
 
 ### Data licences
 
-Weave is **CC-BY-4.0** and FeederBW is **CC BY 4.0**, so the derived outputs
-committed under `outputs/` carry an attribution duty; StoreNet is CC-BY. The Fronius "Solar
-Charging" dataset was obtained by request with no redistribution grant and is used as the
+FeederBW is **CC BY 4.0** and StoreNet is **CC-BY**, so the derived outputs committed under
+`outputs/` carry an attribution duty. The Weave smart-meter data is the DNOs' own published
+aggregated files (SSEN Distribution and National Grid Electricity Distribution), redistributed
+by Weave and published under a 5+ MPAN aggregation floor; the smallest portfolio here
+aggregates 16 meters, and no household-level identifier is derived or published. The Fronius
+"Solar Charging" dataset was obtained by request with no redistribution grant and is used as the
 negative control only — no derived output from it is published. Full table:
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+
+## How to run it
+
+Python 3.12. The core library needs only the packages in `requirements.txt`.
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q          # the full suite
+```
+
+The raw market and household data are not in version control (`data/raw/`, `data/external/`).
+`docs/DATA_SOURCES.md` lists every dataset, its licence, and how to fetch it; the scripts named
+in the data section do the downloading. The committed `outputs/` files are the evidence behind
+every number quoted in this README, so the results can be read without running anything.
 
 ## Tests
 `python -m pytest tests`: clock-change days, German number parsing, settlement sign, battery

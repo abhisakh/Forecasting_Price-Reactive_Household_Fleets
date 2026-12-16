@@ -1,0 +1,49 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run the test suite
+        run: python -m pytest -q
+
+      - name: Check the licence and file headers are intact
+        run: |
+          test -f LICENSE
+          grep -q "All rights reserved" LICENSE
+          grep -q "SPDX-License-Identifier: LicenseRef-AbhisakhSarma" LICENSE
+          missing=0
+          for f in $(git ls-files '*.py'); do
+            if ! grep -q "SPDX-License-Identifier: LicenseRef-AbhisakhSarma" "$f"; then
+              echo "missing SPDX header: $f"
+              missing=1
+            fi
+          done
+          test "$missing" -eq 0
