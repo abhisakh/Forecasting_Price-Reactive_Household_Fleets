@@ -18,6 +18,8 @@ DSR capstone, Nov 2026 – Jan 2027.
 **Abhisakh Sarma** — [LinkedIn](https://www.linkedin.com/in/dr-abhisakh-sarma/) ·
 [GitHub](https://github.com/abhisakh) · abhisakh@gmail.com · +49 173 98 09006
 
+**Live dashboard:** [forecastingprice-reactivehouseholdfleets.streamlit.app](https://forecastingprice-reactivehouseholdfleets.streamlit.app/)
+
 > **Licence: all rights reserved.** This repository is not open source. You may read it, cite
 > it, link to it and run it locally to evaluate it. You may not copy, adapt, redistribute or
 > build on any part of it, in your own work, a product or a client project, without my written
@@ -137,6 +139,11 @@ detected (gating).
 - [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md): which real datasets were considered, chosen, and why.
 
 ## Dashboard
+
+**Live: [forecastingprice-reactivehouseholdfleets.streamlit.app](https://forecastingprice-reactivehouseholdfleets.streamlit.app/)**
+— every study in one app, no install needed. It opens on the north star, and it is the
+same artefact this README quotes.
+
 An interactive Streamlit dashboard presents every study. It opens on the **north star** (finding
 the hidden fleet from meter readings alone), then the overview, market context, the **five
 panels** (the end-to-end case: detect → recover → price the reBAP exposure → scale the deviation
