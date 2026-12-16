@@ -17,6 +17,10 @@ only if at least 12 of its 15 minutes are present.
 
 Needs pyarrow (pip install pyarrow). Run: python scripts/feederbw_prepare.py
 """
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 from pathlib import Path
 import pandas as pd
 

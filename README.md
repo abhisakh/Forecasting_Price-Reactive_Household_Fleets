@@ -14,6 +14,15 @@ data and added to its normal forecast.
 
 DSR capstone, Nov 2026 – Jan 2027.
 
+> **Licence: all rights reserved.** This repository is not open source. You may read it, cite
+> it, link to it and run it locally to evaluate it. You may not copy, adapt, redistribute or
+> build on any part of it, in your own work, a product or a client project, without my written
+> permission — and where I do give permission, the use must credit me and link here.
+> **Commercial use needs a separate agreement, which can be a consulting or an employment
+> arrangement rather than a fee.** That is the route I would prefer, and I will propose it
+> first. See [`LICENSE`](LICENSE). The third-party datasets keep their own licences —
+> see [Data licences](#data-licences).
+
 ## Why this is a real problem, and why now
 
 **The law changed on 1 October 2026.** The Bundesnetzagentur decided the **MiSpeL-Festlegung**
@@ -208,9 +217,18 @@ hybrids need scikit-learn; the FeederBW conversion needs pyarrow (`pip install -
 | `feederbw/feeder_metadata.csv` | FeederBW (Netze BW + KIT), metadata of 200 low-voltage feeders | Apr 2023 – Mar 2025 |
 | `feederbw/feeder_measurement_data_041-080/` | FeederBW, 1-min feeder measurements, feeders 41–80 (parquet) | Apr 2023 – Mar 2025 |
 | `feederbw/feeders_15min_kW.csv`, `weather_hourly.csv` | made by `scripts/feederbw_prepare.py` | Apr 2023 – Mar 2025 |
+| `weave/` (monthly feeder parquet) | **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level, CC-BY-4.0 | Oct – Dec 2024 |
 
 Downloaded via the SMARD chart-data JSON (filters 4169, 410, 411, 4067, 123, 1225, 3791, 4068, 125)
 and the netztransparenz CSV export. Real household data: see `docs/DATA_SOURCES.md`. SMARD quarter-hour values are MWh per quarter-hour (×4 = MW).
+
+### Data licences
+
+Weave is **CC-BY-4.0** and FeederBW is **CC BY 4.0**, so the derived outputs
+committed under `outputs/` carry an attribution duty; StoreNet is CC-BY. The Fronius "Solar
+Charging" dataset was obtained by request with no redistribution grant and is used as the
+negative control only — no derived output from it is published. Full table:
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 
 ## Tests
 `python -m pytest tests`: clock-change days, German number parsing, settlement sign, battery

@@ -1,6 +1,10 @@
 """One function per dashboard page. Numbers come from the study outputs (see data.py)."""
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 import datetime as dt
 
 import numpy as np

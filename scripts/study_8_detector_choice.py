@@ -34,6 +34,10 @@ Run: .venv/bin/python scripts/study_8_detector_choice.py
 """
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 import sys
 import time
 from pathlib import Path

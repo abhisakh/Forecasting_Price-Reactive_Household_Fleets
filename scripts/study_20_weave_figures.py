@@ -6,6 +6,10 @@ Writes: outputs/study_20_weave_detector/weave_detector.png
 """
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 from pathlib import Path
 
 import matplotlib

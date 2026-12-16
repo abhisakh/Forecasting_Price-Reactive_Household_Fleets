@@ -3,6 +3,28 @@
 Log of which real (non-synthetic) household datasets were considered for testing the
 forecasters, and why. Market data (SMARD, netztransparenz) is listed in the README.
 
+## Licences of the data used
+
+Every dataset below keeps its own licence; my [`LICENSE`](../LICENSE) covers my own code,
+docs and committed outputs, not the data.
+
+| Dataset | Licence | Attribution required |
+|---|---|---|
+| **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level | **CC-BY-4.0** (derived feeds published as CC-BY-4.0; source data from the DNOs' own open-data portals) | Yes — "Weave, Centre for AI and Climate + CEIMIA", <https://weave.energy> |
+| **FeederBW** (Netze BW + KIT, Zenodo 19550073) | **CC BY 4.0** | Yes — cite the Zenodo record |
+| **StoreNet** (Dingle, Ireland, Figshare collection 6829134) | **CC-BY** | Yes — cite the Figshare collection |
+| **EKZ / ETH Zurich** (Zenodo record 21398769) | Zenodo record terms | Yes — cite the Zenodo record |
+| **Fronius "Solar Charging"** (HTW Berlin) | obtained **by request**; no redistribution grant | **No derived outputs are published** — used as the negative control only, described in prose |
+| **SMARD** chart data (Bundesnetzagentur) | published open data | Cite SMARD / Bundesnetzagentur |
+| **netztransparenz** (reBAP, NRV-Saldo) | published open data | Cite netztransparenz |
+| **Ember** European hourly wholesale price file | open | Cite Ember |
+
+Weave is the north-star dataset (Step 19 onwards). Its raw downloads are not tracked
+(`data/external/`); the derived evidence under `outputs/study_19_weave_dynamic_tariff/` and
+`outputs/study_20_weave_detector/` **is** tracked and therefore inherits the **CC-BY-4.0**
+attribution duty. The aggregates are per-feeder and per-settlement-period counts and energies
+from publicly published feeder data, with no household-level identifiers.
+
 ## Decision (10 Dec 2026)
 Use **FeederBW** as the real-data base for Study C. Only recent data (2023 or later) is
 accepted, because home PV, batteries and dynamic tariffs were rare before.

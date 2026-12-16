@@ -11,6 +11,10 @@ positive result is a cost to the supplier.
 """
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 import pandas as pd
 
 DT_H = 0.25

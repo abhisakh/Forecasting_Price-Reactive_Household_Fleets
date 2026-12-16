@@ -11,6 +11,10 @@ Period: 1 Oct 2025 - 30 Sep 2026. Each source's share of the imbalance variance:
 """
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 import sys
 from pathlib import Path
 

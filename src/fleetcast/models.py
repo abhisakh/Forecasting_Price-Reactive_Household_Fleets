@@ -21,6 +21,10 @@ prices (published ~12:45 on D-1) and the day-ahead PV forecast. So these are the
 """
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 from itertools import combinations
 
 import numpy as np

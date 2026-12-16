@@ -18,6 +18,10 @@ Writes: outputs/study_29_false_alarms/false_alarms.csv
 """
 from __future__ import annotations
 
+# Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+# Reuse requires written permission; see LICENSE. Third-party data keeps its own licence.
+
 import sys
 from pathlib import Path
 

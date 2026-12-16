@@ -1,0 +1,95 @@
+Copyright (c) 2026 Abhisakh Sarma. All rights reserved.
+
+SPDX-License-Identifier: LicenseRef-AbhisakhSarma
+
+This repository is NOT open source. It carries no open-source licence, so the
+permissions usually assumed to accompany a public repository (MIT, Apache-2.0,
+GPL, BSD, ...) do not apply here.
+
+================================================================================
+1. WHAT YOU MAY DO WITHOUT PERMISSION
+================================================================================
+
+You may:
+
+  a) read this repository;
+  b) cite it, quote from it with attribution, and link to it;
+  c) run it locally for evaluation only -- a portfolio review, an interview, a
+     job application, a study group, or your own private learning;
+  d) fork it on GitHub for the purpose of reading or evaluating it.
+
+================================================================================
+2. WHAT YOU MAY NOT DO WITHOUT MY WRITTEN PERMISSION
+================================================================================
+
+Unless I have given you written permission, you may not:
+
+  a) copy, adapt, translate, refactor, fork for use, redistribute, sublicense,
+     publish, or make derivative works of any part of this repository --
+     including the source code, the documentation, the notebooks, the figures,
+     the test suite, and the tracked files under outputs/;
+  b) use any part of it, in whole or in part, in your own work, in a product, in
+     a client or consulting engagement, in a competition entry, or in a
+     published paper, thesis, article or talk;
+  c) remove, obscure or alter any copyright, licence, attribution or
+     provenance notice, including the notices in the source files, in the
+     README, and in docs/DATA_SOURCES.md;
+  d) present the method, the model, the findings or the results as your own,
+     or in a way that implies that you are the author of this work.
+
+================================================================================
+3. ATTRIBUTION
+================================================================================
+
+Where I have given written permission for a particular use, that use must:
+
+  a) credit the work to "Abhisakh Sarma" with a link to the repository
+     (https://github.com/abhisakh/Forecasting_Price-Reactive_Household_Fleets)
+     and to the specific commit or release used;
+  b) reproduce the copyright and licence notices in the materials distributed;
+  c) not imply that I endorse or have approved the reuse.
+
+================================================================================
+4. COMMERCIAL USE, AND THE ROUTE TO IT
+================================================================================
+
+Any commercial use -- including a paid engagement, product, consultancy or
+service built on this work, or on any part of it -- requires a separate
+written agreement with me. That agreement may be satisfied by a consulting or
+an employment arrangement rather than by a licence fee. That arrangement is the
+route I would prefer, and it is the route I will propose first.
+
+Start a conversation at the contact address in the README. There is no need to
+approach this as a legal matter before we have spoken.
+
+================================================================================
+5. WHAT THIS LICENCE CANNOT DO
+================================================================================
+
+Copyright protects the expression in this repository -- the code, the text, the
+figures and the committed outputs. It does not protect the underlying idea, the
+problem framing, or the method described in the README, and no licence can.
+The method is published here because publishing it is the point of the
+project, and because being the first to publish it, with my name on it and a
+date on it, is worth more to me than withholding it.
+
+Where a specific tracked output is derived from third-party data that carries
+its own licence -- see docs/DATA_SOURCES.md -- that third-party licence
+governs that data and my permission is not needed to use the underlying data
+under its own terms. My licence governs my own work in this repository.
+
+================================================================================
+6. NO WARRANTY
+================================================================================
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+================================================================================
+7. TERMINATION
+================================================================================
+
+Any permission I grant may be revoked in writing at any time. Sections 2, 3
+and 5 survive termination, as do the terms of any third-party licence that
+applies to data or dependencies used by this repository.
