@@ -5,6 +5,13 @@ market data 1 Oct 2025 – 31 Oct 2026; settlement over the **366 days from 31 O
 (the first 30 days are a warm-up for the history-based baselines); values are EUR per
 battery per year, positive = cost to the supplier.
 
+**Data attribution.** The UK smart-meter data here is derived from the aggregated LV-feeder
+smart-meter data published by **SSEN Distribution** (CC BY 4.0) and by **National Grid
+Electricity Distribution** (NGED Shared Data Licence v1.0), redistributed by Weave (Centre for
+AI and Climate + CEIMIA). Contains data provided by National Grid Electricity Distribution.
+The licences, and what each requires, are tabulated in
+[`../docs/DATA_SOURCES.md`](../docs/DATA_SOURCES.md).
+
 ## Why this project exists: the 1 October 2026 rule change
 
 **The trigger.** The Bundesnetzagentur decided the **MiSpeL-Festlegung** (Festlegung zur

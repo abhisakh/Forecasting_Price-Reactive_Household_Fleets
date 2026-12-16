@@ -256,14 +256,45 @@ and the netztransparenz CSV export. Real household data: see `docs/DATA_SOURCES.
 
 ### Data licences
 
-FeederBW is **CC BY 4.0** and StoreNet is **CC-BY**, so the derived outputs committed under
-`outputs/` carry an attribution duty. The Weave smart-meter data is the DNOs' own published
-aggregated files (SSEN Distribution and National Grid Electricity Distribution), redistributed
-by Weave and published under a 5+ MPAN aggregation floor; the smallest portfolio here
-aggregates 16 meters, and no household-level identifier is derived or published. The Fronius
-"Solar Charging" dataset was obtained by request with no redistribution grant and is used as the
-negative control only — no derived output from it is published. Full table:
+Every licence below was read at the **publisher's own source** on 16 Dec 2026, not from a
+summary. Full table and the clause-by-clause reasoning:
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+
+| Source | Licence | Attribution to use |
+|---|---|---|
+| SSEN Distribution — Smart Meter LV Feeder Usage | **CC BY 4.0** | SSEN Distribution, *Smart Meter LV Feeder Usage* |
+| National Grid Electricity Distribution — Aggregated Smart Meter Data, LV Feeder | **NGED Shared Data Licence v1.0** | "Contains data provided by National Grid Electricity Distribution." |
+| FeederBW (Zenodo 19550073) | **CC BY 4.0** | FeederBW, Zenodo record 19550073, plus the accompanying paper |
+| StoreNet (Figshare 6829134) | **CC0** | no condition attaches; credit given anyway |
+| EKZ / ETH Zurich (Zenodo 21398769) | **CC BY 4.0** | cite the Zenodo record |
+| SMARD (Bundesnetzagentur) | **CC BY 4.0** | "Bundesnetzagentur \| SMARD.de" |
+| netztransparenz (reBAP, NRV-Saldo) | published free under § 111g EnWG / Reg. (EU) 543/2013 | cite the platform and the four TSOs |
+| Ember (European hourly wholesale price) | **CC-BY-4.0** | cite Ember as the data source |
+| Fronius "Solar Charging" (HTW Berlin) | by request, no redistribution grant | **no derived output is published** — negative control only |
+| Fraunhofer ISE / Energy-Charts | cited, never redistributed | no energy-charts data is committed |
+
+The UK smart-meter data reaches this project through **Weave** (Centre for AI and Climate +
+CEIMIA), whose *pipeline code* is MIT but whose *data* carry the source DNOs' terms — the SSEN
+and NGED rows in the same file are under different licences. The raw downloads are not tracked;
+only derived outputs are, and they carry the attribution duty of whichever DNO the row came from.
+
+**The one non-open licence, stated plainly.** The NGED rows are licensed under a *controlled*
+licence, not an open one. Its clause 3.4 permits sharing derived outputs that neither contain
+nor allow the reconstruction of the underlying data; nothing here does. NGED-sourced rows are
+material — 32 of the 64 scored control portfolios, 131 of the 282 detectors' feeders, 12 of the
+40 known night-charging feeders and 178 of the 600 false-alarm groups. Its clause 3.5 limits
+use to non-commercial purposes, which this capstone is. Its clause 4.5 forbids identifying any
+individual from aggregated information; the published data is already aggregated at 5+ MPANs by
+the DNO, the smallest portfolio committed here aggregates 16 meters, and no household, meter or
+location column is present.
+
+This is a reading of the licence, not legal advice. If the work is ever commercialised, that
+reading needs a lawyer's confirmation and the non-commercial limit dealt with directly. If a
+strictly-open-data variant is ever needed, the SSEN-only path is the one to take.
+
+The Fronius dataset was obtained by request with no redistribution grant. It is the negative
+control, described in prose only — no derived output from it is published. Verified by filename
+and by content grep.
 
 ## How to run it
 

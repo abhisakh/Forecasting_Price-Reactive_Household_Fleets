@@ -67,7 +67,7 @@ approach this as a legal matter before we have spoken.
 ================================================================================
 
 Copyright protects the expression in this repository -- the code, the text, the
-figures and the committed outputs. It does not protect the underlying idea, the
+figures and the analysis. It does not protect the underlying idea, the
 problem framing, or the method described in the README, and no licence can.
 The method is published here because publishing it is the point of the
 project, and because being the first to publish it, with my name on it and a
@@ -77,6 +77,24 @@ Where a specific tracked output is derived from third-party data that carries
 its own licence -- see docs/DATA_SOURCES.md -- that third-party licence
 governs that data and my permission is not needed to use the underlying data
 under its own terms. My licence governs my own work in this repository.
+
+In particular, the following remain under their own publishers' terms and are
+NOT covered by this licence, which cannot and does not restrict them further:
+
+  - the UK smart-meter data rows derived from SSEN Distribution (CC BY 4.0)
+    and from National Grid Electricity Distribution (NGED Shared Data Licence
+    v1.0), including their attribution duties and the NGED licence's
+    non-commercial limit and its condition that derived outputs not allow the
+    reconstruction of the underlying data;
+  - the FeederBW, StoreNet, EKZ, SMARD, netztransparenz and Ember rows and
+    files (CC BY 4.0, CC0, and the statutory German publication terms), each
+    with the attribution its licence requires;
+  - the SMARD attribution string "Bundesnetzagentur | SMARD.de" and the NGED
+    attribution statement "Contains data provided by National Grid Electricity
+    Distribution.", which must be reproduced with any use of those rows.
+
+The licences of every data source, read at the publisher's own source, are
+tabulated in docs/DATA_SOURCES.md.
 
 ================================================================================
 6. NO WARRANTY

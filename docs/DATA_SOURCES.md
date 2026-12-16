@@ -6,29 +6,81 @@ forecasters, and why. Market data (SMARD, netztransparenz) is listed in the READ
 ## Licences of the data used
 
 Every dataset below keeps its own licence; my [`LICENSE`](../LICENSE) covers my own code,
-docs and committed outputs, not the data.
+docs and committed outputs, not the data. **Every licence below was read at the publisher's
+own source**, not from a summary — the checks are dated 16 Dec 2026.
 
-| Dataset | Licence | Attribution required |
+| Dataset | Licence (verified at source) | What I must do |
 |---|---|---|
-| **Weave** (Centre for AI and Climate + CEIMIA), UK smart meters at LV-feeder level | The Weave **pipeline code** is MIT; the **data** are the DNOs' own published aggregated smart-meter files, redistributed by Weave under the source DNOs' open-data terms (NGED: "NGED Shared Data Licence"; SSEN: the DNO's open-data portal terms), with a published 5+ MPAN aggregation floor under Ofgem licence conditions 10.A4/10A.5 | Yes — "Weave, Centre for AI and Climate + CEIMIA", <https://weave.energy>, and the source DNO (SSEN Distribution / National Grid Electricity Distribution) |
-| **FeederBW** (Netze BW + KIT, Zenodo 19550073) | **CC BY 4.0** | Yes — cite the Zenodo record |
-| **StoreNet** (Dingle, Ireland, Figshare collection 6829134) | **CC-BY** | Yes — cite the Figshare collection |
-| **EKZ / ETH Zurich** (Zenodo record 21398769) | Zenodo record terms | Yes — cite the Zenodo record |
-| **Fronius "Solar Charging"** (HTW Berlin) | obtained **by request**; no redistribution grant | **No derived outputs are published** — used as the negative control only, described in prose |
-| **SMARD** chart data (Bundesnetzagentur) | published open data | Cite SMARD / Bundesnetzagentur |
-| **netztransparenz** (reBAP, NRV-Saldo) | published open data | Cite netztransparenz |
-| **Ember** European hourly wholesale price file | open | Cite Ember |
+| **SSEN Distribution** — Smart Meter LV Feeder Usage (via Weave) | **CC BY 4.0** (dataset page: "Rights: Creative Commons Attribution 4.0") | Credit SSEN Distribution, the dataset title, identifier and date; link the licence; state that the data was processed |
+| **National Grid Electricity Distribution** — Aggregated Smart Meter Data, LV Feeder (via Weave) | **NGED Shared Data Licence v1.0 (8 Dec 2026)** — a *controlled* licence, not an open one. The dataset's `rights` field on the Connected Data Portal reads "WPD Shared Data Licence" | See the section below — this one has real conditions |
+| **FeederBW** (Netze BW + KIT, Zenodo 19550073) | **Creative Commons Attribution 4.0 International** (Zenodo record, v1.1) | Credit, link the licence, state the changes; the record also asks for the accompanying paper to be cited |
+| **StoreNet** (Dingle, Ireland, Figshare collection 6829134) | **CC0** on all 22 articles downloaded (H1_W–H20_W, "Weather data", "Read me") — a public-domain dedication, so no attribution is required, but credit is given anyway | Credit the collection; no condition attaches |
+| **EKZ / ETH Zurich** (Zenodo record 21398769) | **Creative Commons Attribution 4.0 International** (Zenodo record, v1) | Credit, link the licence, state the changes |
+| **Fronius "Solar Charging"** (HTW Berlin) | obtained **by request**; no redistribution grant | **No derived output is published** — it is the negative control only, described in prose. Verified by filename and by content grep |
+| **SMARD** chart data (Bundesnetzagentur) | **CC BY 4.0** (§ 111d EnWG: made freely available; the publisher states the licence and the required attribution string) | Use the publisher's own attribution string: **"Bundesnetzagentur \| SMARD.de"**; link the licence; state the changes |
+| **netztransparenz** (reBAP, NRV-Saldo) | The four German TSOs publish under § 111g EnWG and the EU Transparency Regulation (Reg. 543/2013); the data are published for free public use, and the portal's Impressum requires prior written consent only for reproduction "soweit die Vervielfältigung nicht ohnehin gesetzlich gestattet ist" | Cite the platform and the four TSOs. Only **derived aggregates** are committed here, not the series |
+| **Ember** European hourly wholesale price file | **CC-BY-4.0** (Ember: "all of Ember's electricity data is fully open and available for free under a CC BY 4.0 license"; their API terms require Ember to be cited as the source) | Credit Ember as the data source; link the licence; state that the series was processed. One file in `outputs/` is a processed copy of this series — see below |
+| **Fraunhofer ISE / Energy-Charts** simulated spot prices | cited as the market-side counterpart only | **Cited, never redistributed.** No energy-charts data is committed; the README links to their page |
 
-Weave is the north-star dataset (Step 19 onwards). Its raw downloads are not tracked
-(`data/external/`); the derived evidence under `outputs/study_19_weave_dynamic_tariff/` and
-`outputs/study_20_weave_detector/` **is** tracked and therefore inherits the source DNOs'
-attribution duty. The aggregates are per-feeder and per-settlement-period counts and energies
-from publicly published feeder data, with no household-level identifiers.
+### The NGED condition, and how the repo complies
 
-On privacy: the DNO data is published by the network operators under a **5+ MPAN** aggregation
-floor, and the smallest portfolio in `outputs/study_20_weave_detector/portfolios.csv` aggregates
-**16 meters**. Nothing below the feeder's own published aggregate is derived or published, so
-there is no re-identification path from the committed outputs.
+The NGED Shared Data Licence is the one dataset here that is *not* an open licence. Its
+material terms:
+
+- **3.4** — you may share Derived Outputs, provided the sharing complies with the licence and
+  the Derived Output neither contains nor allows the reconstruction of the Shared Data in whole
+  or substantial part.
+- **3.5** — non-commercial use only, unless the Dataset Specific Conditions say otherwise.
+- **4.1** — the attribution statement **"Contains data provided by National Grid Electricity
+  Distribution."**
+- **4.5** — do not attempt to identify any individual from aggregated information.
+- **4.7** — do not publish, disclose or make available the Shared Data (in whole or in part)
+  without prior written consent.
+
+**What is committed.** NGED-sourced identifiers appear in eight files under `outputs/`:
+`study_20_weave_detector/` (`feeders.txt`, `portfolios.csv`, `portfolio_claims.csv`,
+`portfolio_daily_signal.csv`), `study_29_false_alarms/false_alarms.csv`,
+`study_29_flat_rate_family/real_tail.csv`, `study_30_population_timing/timing.csv`, and one
+mention in `first_estimate_findings.md`. The counts are material: **32 of the 64 scored control
+portfolios, 131 of the 282 detectors' feeders, 12 of the 40 known night-charging feeders, and
+178 of the 600 false-alarm groups** are NGED-sourced.
+
+**Why this complies with 3.4.**
+
+1. **No Shared Data is redistributed.** The raw NGED files live in `data/external/` and are not
+   tracked. What is committed is *derived output*: per-portfolio detector claims, per-day
+   aggregate signals, and per-group false-alarm counts. There is no row anywhere that
+   reproduces a published NGED measurement, and no file that lets one be reconstructed.
+2. **4.5 is satisfied.** The published data is aggregated at 5+ MPANs by the DNO; the smallest
+   portfolio committed here aggregates **16 meters**; no household, meter, postcode or
+   substation-location column is present. Only the network asset identifiers and counts.
+3. **4.1 is satisfied** by the attribution statement in the README's data-licences section and
+   in this table.
+4. **3.5 is satisfied.** This is a non-commercial DSR capstone. The repository's own licence
+   reserves commercial use anyway, which is stricter than the NGED licence requires.
+
+**Two things a reviewer should know, stated plainly rather than glossed:**
+
+- The NGED figures are *aggregated outputs*, not raw data, and the derived files cannot
+  reconstruct the Shared Data. That is the reading of clause 3.4 that the repository relies on.
+  I am not a lawyer and this is not legal advice; if the project is ever commercialised, that
+  reading needs a lawyer's confirmation, and clause 3.5's non-commercial limit would have to be
+  dealt with directly.
+- The whole of the north-star result is a **mix of the two DNOs**, and the README says so. The
+  SSEN side is unconditionally open (CC BY 4.0); the NGED side is licensed. If the project ever
+  needs a strictly-open-data variant, the SSEN-only path is the one to take.
+
+### Privacy: what is committed, and at what aggregation
+
+The DNO data is published by the network operators under a **5+ MPAN** aggregation floor. The
+smallest portfolio in `outputs/study_20_weave_detector/portfolios.csv` aggregates **16 meters**.
+Nothing below the feeder's own published aggregate is derived or published, so there is no
+re-identification path from the committed outputs.
+
+One column deserves a note: `devices` in `per_feeder.csv` reads 0 for 93 of 90,075 rows. Those
+are feeders with no published device count for the months in scope — not groups of fewer than
+five meters. The underlying data was already aggregated by the DNO before it reached this
+project.
 
 ## Decision (10 Dec 2026)
 Use **FeederBW** as the real-data base for Study C. Only recent data (2023 or later) is
