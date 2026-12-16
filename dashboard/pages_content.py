@@ -307,7 +307,8 @@ def population():
 
 # ------------------------------------------------------------------------------------------ north star
 def northstar():
-    header("The north star: finding the hidden fleet from meter readings alone",
+    header("Forecasting the batteries you can't see: a behaviour model for Germany's post-MiSpeL "
+           "household fleet",
            "Everything else in this project rests on this. The model sees only household meter "
            "readings — the batteries that create the imbalance are invisible to it. If it cannot tell "
            "\"there is a fleet\" from \"there is no fleet\", and cannot say WHICH software is steering "

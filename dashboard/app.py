@@ -1,4 +1,4 @@
-"""Forecasting Price-Reactive Household Fleets: interactive results dashboard.
+"""Forecasting the batteries you can't see: interactive results dashboard.
 
 Run from the repository root:
     pip install -r requirements.txt -r requirements-dashboard.txt
@@ -18,7 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="Price-Reactive Household Fleets", page_icon="⚡", layout="wide")
+st.set_page_config(
+    page_title="Forecasting the batteries you can't see",
+    page_icon="⚡",
+    layout="wide",
+)
 
 import importlib  # noqa: E402
 
@@ -74,8 +78,9 @@ except TypeError:
     nav = st.navigation(PAGE_GROUPS)
 
 with st.sidebar:
-    st.markdown("**Forecasting Price-Reactive Household Fleets**")
-    st.caption("DSR capstone · real FeederBW load 2023–25, real SMARD prices, real reBAP 2025–26. "
+    st.markdown("**Forecasting the batteries you can't see**")
+    st.caption("A behaviour model for Germany's post-MiSpeL household fleet. DSR capstone · real "
+               "FeederBW load 2023–25, real SMARD prices, real reBAP 2025–26. "
                "The price-steered herd is simulated.")
 
 nav.run()

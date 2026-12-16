@@ -1,4 +1,4 @@
-# Forecasting Price-Reactive Household Fleets
+# Forecasting the batteries you can't see: a behaviour model for Germany's post-MiSpeL household fleet
 
 **A forecasting add-on for German electricity suppliers whose customers' home batteries and EVs
 are steered by third-party software on the 15-minute day-ahead price.**
@@ -28,6 +28,36 @@ DSR capstone, Nov 2026 – Jan 2027.
 > arrangement rather than a fee.** That is the route I would prefer, and I will propose it
 > first. See [`LICENSE`](LICENSE). The third-party datasets keep their own licences —
 > see [Data licences](#data-licences).
+
+## The project in one page
+
+**Forecasting the batteries you can't see: a behaviour model for Germany's post-MiSpeL household
+fleet.**
+
+On 1 October 2026 the Bundesnetzagentur decided its MiSpeL rules (Az. 618-25-02): a home battery
+or bidirectional charge point may now use grid and solar power together and follow market signals
+without losing EEG support. For electricity suppliers the consequence is financial: a growing
+population of price-responsive devices sits behind meters the supplier cannot see, and the supplier
+pays the imbalance price whenever its forecast misses them.
+
+The answer is not a better load forecast. A price-following battery is not noise but a known
+control behaviour on a known public price, and different home-battery software follows different
+principles. So the project models the behaviour: a library of documented control patterns whose
+counts and settings are estimated from meter data alone, fitted jointly with the supplier's own
+regression, refitted daily.
+
+It works on real data. On real UK smart meters (Weave, Oct–Dec 2024), 20 injected price-aware
+batteries are recovered as 19.0 devices (95.1 % recall) and 10 EVs counted as 11.1, with 3 false
+alarms across 600 control groups (0.50 %). A separate physical gate finds fixed-window overnight
+charging on 36 of 40 real night-charging feeders, at 3.5 % false alarms. On real German feeders at
+real 2025–26 prices and reBAP, scheduling a simulated 400-device herd removes 1,257 MWh and
+€63,658 of annual exposure.
+
+Two gaps define the next phase. Counting is not yet reliable: on unseen steering software the model
+names the right families but recovers only 46 %, and the total can be right while the per-type
+split is wrong. And market feedback must enter the forecast, because the fleet moves the price it
+settles against: at 10,000 devices the price-blind forecast becomes the cheaper one, as 2026
+research predicts and this project reproduces.
 
 ## Why this is a real problem, and why now
 
