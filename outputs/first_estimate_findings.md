@@ -5,6 +5,55 @@ market data 1 Oct 2025 – 31 Oct 2026; settlement over the **366 days from 31 O
 (the first 30 days are a warm-up for the history-based baselines); values are EUR per
 battery per year, positive = cost to the supplier.
 
+## Why this project exists: the 1 October 2026 rule change
+
+**The trigger.** The Bundesnetzagentur decided the **MiSpeL-Festlegung** (Festlegung zur
+Marktintegration von Speichern und Ladepunkten, Az. 618-25-02) on **1 October 2026**. With the
+new *Abgrenzungsoption* and *Pauschaloption*, a home battery or a bidirectional charge point may
+use grid power and solar power together and may actively follow market signals, without losing
+its EEG support. Before this decision the strict separation of "green" and "grid" power (the
+*Ausschließlichkeitsoption*) kept household storage out of the market. Two consequences follow
+at once: the population of **price-responsive devices behind a meter starts to grow**, and each
+device's behaviour becomes a **software decision on the public price** rather than a fixed
+night-tariff pattern.
+
+**The regulator flagged the risk in the decision itself.** The MiSpeL tenor records that
+price-driven synchronisation effects can intensify network congestion. The simulation literature
+had predicted exactly this, and two 2026 papers bracket it:
+
+- **Fraunhofer ISE** (Gandhi, *Simulated Day-Ahead Prices with Additional Battery Storage*,
+  methodology v1.0, 24 September 2026) models how additional storage arbitrages the day-ahead
+  market and changes the prices themselves. For Jan 2025 - May 2026 it finds the largest
+  additional benefit at about **20 GW with 4 h**.
+- **Hirth** (Hertie School / Neon, *The Overlooked Price Feedback: why simulations overstate
+  distribution grid peaks from home batteries under real time pricing*, arXiv:2609.35111, v1
+  28 September 2026) shows that simulations treating wholesale prices as exogenous **overstate**
+  the effect: with exogenous prices a half-adoption fleet raises the coincident import peak by
+  **83 %** against the no-battery benchmark, while the same fleet with endogenous prices
+  **reduces** the peak by **6 %**.
+
+**Why the exposure is financial.** A supplier pays the imbalance price (reBAP) on every
+quarter-hour its forecast is wrong, and the exposed volume rises sharply once the devices trade
+both ways. Measured in this repo (`before_after_mispel.py`): a **one-way** battery moves
+**1.44 MWh/yr** against the grid, a **two-way** battery **6.66 MWh/yr** — the same device,
+more than four times the exposed volume (`outputs/before_after_mispel.csv`).
+
+**Why this needs a behaviour model rather than a bigger load model.** A standard forecast is
+fitted to the supplier's own load history and is blind to devices it cannot see. But a
+price-following battery is not noise: it is a known control behaviour on a known public price,
+and different home-battery software follows different operating principles. Modelling the
+**behaviour** — a library of documented control patterns whose counts and settings are
+estimated from meter data alone (Steps 15, 23) — gives the supplier what a load model cannot:
+how many price-responsive devices sit behind each meter and which kind each one is, which is
+what makes the bidirectional charge flows, and therefore the reBAP position, forecastable.
+
+**And the market feedback is part of the problem.** Because the fleet moves the price it settles
+against, a fleet-aware forecast does not monotonically beat a price-blind one. This repo measures
+that directly: at 10k devices the blind forecast is the **cheaper** of the two, because the
+herd's own deviation moves reBAP against everyone (`outputs/herding_feedback.csv`) — Hirth's
+point, inside this project's own numbers. Step 14 answers at what fleet size the herd starts to
+move the price it settles against.
+
 ## Corrections in this revision
 1. **Battery energy balance.** The first simulator drew the number of charging and selling
    quarter-hours independently, so 43 % of devices planned to sell more than they could charge

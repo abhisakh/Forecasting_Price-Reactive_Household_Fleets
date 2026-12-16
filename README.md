@@ -14,6 +14,50 @@ data and added to its normal forecast.
 
 DSR capstone, Nov 2026 – Jan 2027.
 
+## Why this is a real problem, and why now
+
+**The law changed on 1 October 2026.** The Bundesnetzagentur decided the **MiSpeL-Festlegung**
+(market integration of storage and charging points, Az. 618-25-02): with the new
+*Abgrenzungsoption* and *Pauschaloption*, a home battery or a bidirectional charge point may
+use grid power and solar power together without losing its EEG support, and may actively follow
+market signals. Before this decision, that strict separation of green and grid power was what
+kept household storage out of the market. Two things follow at once: **the number of
+price-responsive devices behind a meter is about to grow**, and **the behaviour of each one is
+no longer a fixed night-tariff pattern** but a software decision taken on the public price.
+
+**The regulator itself flagged the risk.** The MiSpeL decision notes that price-driven
+synchronisation effects can intensify network congestion — the same failure mode the
+simulation literature had predicted. Two recent papers quantify it from opposite directions:
+**Fraunhofer ISE** (Gandhi, *Simulated Day-Ahead Prices with Additional Battery Storage*,
+24 Sep 2026) shows how growing storage arbitrages the day-ahead market and changes the prices
+themselves; and **Hirth** (Hertie School / Neon, *The Overlooked Price Feedback*, arXiv:2609.35111)
+shows that simulations which treat prices as exogenous **overstate** the peak — with exogenous
+prices a half-adoption fleet raises the coincident import peak by 83 %, while the same fleet with
+endogenous prices *reduces* it by 6 %. Either way, the price a fleet meets is partly its own
+making.
+
+**And the consequence is financial, not academic.** A supplier whose forecast misses a
+price-following fleet pays the imbalance price on every quarter-hour it is wrong. This repo
+measures that: after MiSpeL, a two-way battery swings **6.66 MWh/yr** against the grid where a
+one-way battery moved **1.44** — the exposed volume rises more than fourfold for the same
+device (`outputs/before_after_mispel.csv`).
+
+**Why this needs a new model rather than a bigger one.** A standard forecast is fitted to the
+supplier's own load history and is blind to devices it cannot see. But a price-following battery
+is not noise: it is a *known control behaviour* on a *known public price*, and different
+home-battery software follows different operating principles. So instead of a data-hungry model
+of the load, this project models the **behaviour**: a library of documented control patterns,
+whose counts and settings are estimated from the supplier's meter data alone. That gives the
+supplier two things a load model cannot: **how many** price-responsive devices it has behind
+each meter, and **which kind** each one is — which is what makes the bidirectional charge flows
+(and therefore the reBAP position) forecastable at all.
+
+**The market feedback is part of the problem, not a rounding error.** Because the fleet moves
+the price it settles against, a fleet-aware forecast does not monotonically beat a price-blind
+one: at 10k devices the blind forecast is actually the *cheaper* of the two, because the herd's
+own deviation moves reBAP against everyone (`outputs/herding_feedback.csv`). Hirth's point
+lands inside the project's own numbers.
+
 ## The north star: can the model find the hidden fleet?
 
 Everything else here depends on this. The model sees only household meter readings; the batteries
