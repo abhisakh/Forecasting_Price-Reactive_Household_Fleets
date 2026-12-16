@@ -1,0 +1,11 @@
+# Dependencies for the Streamlit app, resolved by Streamlit Community Cloud from
+# the entrypoint's own directory (dashboard/app.py). Keep this file complete on
+# its own: Cloud installs only the FIRST dependency file it finds, and it looks
+# in the entrypoint's directory before the repository root.
+#
+# The dashboard only reads the committed outputs; it does not import the
+# fleetcast library, so it needs no pyarrow, scipy or scikit-learn.
+streamlit==1.68.0
+plotly>=5.22
+pandas>=2.1
+numpy>=1.26

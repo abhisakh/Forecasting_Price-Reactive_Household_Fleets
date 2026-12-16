@@ -151,6 +151,34 @@ Code: `dashboard/app.py` (navigation), `dashboard/pages_content.py` (one functio
 `dashboard/theme.py` (colours by role: grey = normal forecast, blue = virtual battery, orange =
 generic ML, yellow = hybrid, aqua = oracle, violet = herd), `dashboard/data.py` (cached loaders).
 
+The 15-minute series it draws are committed under `outputs/dashboard/` (2.5 MB), so the
+dashboard runs with no data download. Rebuild them with
+`python scripts/build_dashboard_data.py` if the underlying studies change; that step needs the
+raw data, which is not in version control.
+
+### Deploying it
+
+Streamlit Community Cloud runs the app straight from this repository — there is no separate
+deploy pipeline to write. In [share.streamlit.io](https://share.streamlit.io/), create an app
+and point it at:
+
+| Field | Value |
+|---|---|
+| Repository | `abhisakh/Forecasting_Price-Reactive_Household_Fleets` |
+| Branch | `main` |
+| Entry point | `dashboard/app.py` |
+| Python version | `3.12` |
+
+Streamlit Community Cloud installs from `requirements.txt` and `requirements-dashboard.txt`.
+It uses only the **first** dependency file it finds, so `requirements.txt` must carry the
+dashboard packages too if the app is deployed from the repository root — as it stands, the
+dashboard's `streamlit` and `plotly` live in `requirements-dashboard.txt`, so use the
+"Advanced settings" panel to add that file, or install both. The app reads no secrets, needs
+no system packages, and needs no `packages.txt`.
+
+The app is public to anyone with the URL, and it renders the same committed outputs the
+README quotes — so the numbers a visitor sees are the numbers in the tables above.
+
 ### What is real and what is modelled
 
 The dashboard mixes real measurements with one simulated layer, so **every page that shows
