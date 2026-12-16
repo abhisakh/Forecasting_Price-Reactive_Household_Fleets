@@ -69,6 +69,9 @@ h2, h3 {{font-weight: 600; letter-spacing: -0.01em;}}
 .kpi .bar {{height:4px; border-radius:2px; margin-bottom:10px; width:36px;}}
 .lede {{color:{INK2}; font-size:1.05rem; max-width: 900px;}}
 .takeaway {{border-left:3px solid {BLUE}; background:{SURFACE}; padding:10px 14px; border-radius:0 8px 8px 0; margin:6px 0 14px 0;}}
+.takeaway ul {{margin:6px 0 0 0; padding-left:20px; line-height:1.6;}}
+.takeaway li {{margin-bottom:7px;}}
+.takeaway li:last-child {{margin-bottom:0;}}
 .badge {{display:inline-block; padding:2px 8px; border-radius:10px; font-size:0.75rem; background:#eef4fc; color:#1a5aa3; margin-right:6px;}}
 .badge.measured {{background:#eaf4ff; color:#1a5aa3;}}
 .badge.modelled {{background:#f1ecfd; color:#4a2fa8;}}
@@ -104,6 +107,17 @@ def badges_measured(*items: str) -> str:
 
 def takeaway(text: str) -> None:
     st.markdown(f'<div class="takeaway">{text}</div>', unsafe_allow_html=True)
+
+
+def takeaway_points(points: list[str]) -> None:
+    """A bulleted explanation box.
+
+    A dense paragraph is a table nobody reads, so a panel that has several
+    things to say says them as separate points. The bold markers are
+    **like this**, so each point can lead with its own subject.
+    """
+    items = "".join(f"<li>{_emphasise(p)}</li>" for p in points)
+    st.markdown(f'<div class="takeaway"><ul>{items}</ul></div>', unsafe_allow_html=True)
 
 
 def _emphasise(text: str) -> str:
